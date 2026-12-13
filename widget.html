@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/widget.css" />
+    <title>桌面小组件</title>
+    <script type="module" src="/src/widget.ts"></script>
+  </head>
+
+  <body class="widget-window">
+    <div class="wg-card" id="wg-card" data-mood="seed">
+      <!-- 顶部：可拖拽区域（macOS 无边框窗口靠它移动） -->
+      <header class="wg-head" data-tauri-drag-region>
+        <span class="wg-chip">桌面小组件</span>
+        <span class="wg-date" id="wg-date">12月13日 周日</span>
+        <button class="wg-x" id="wg-hide" type="button" title="隐藏小组件（Esc）">✕</button>
+      </header>
+
+      <!-- 焦点卡片：小仓鼠 + 最近紧迫的 DDL / 倒计时 -->
+      <section class="wg-focus" id="wg-focus">
+        <div class="wg-avatar">
+          <svg class="wg-hamster-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="26" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+            <circle cx="26" cy="26.5" r="6" fill="#F8B4C4" />
+            <circle cx="74" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+            <circle cx="74" cy="26.5" r="6" fill="#F8B4C4" />
+            <path d="M22 57 C22 30, 33 20, 50 20 C67 20, 78 30, 78 57 C78 77, 67 85, 50 85 C33 85, 22 77, 22 57 Z" fill="#FFFDF9" stroke="#D5BFA9" stroke-width="1.6" />
+            <path d="M25.5 41 C27 25, 36 20.5, 50 20.5 C64 20.5, 73 25, 74.5 41 C67 37, 58 31.5, 50 35 C42 31.5, 33 37, 25.5 41 Z" fill="#E7C297" />
+            <ellipse cx="31.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+            <ellipse cx="68.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+            <ellipse cx="50" cy="51" rx="2.7" ry="1.8" fill="#F0849A" />
+            <g class="wg-eyes">
+              <circle cx="38.5" cy="44.5" r="3.7" fill="#2D3139" />
+              <circle cx="37.2" cy="43.1" r="1.3" fill="#FFFFFF" />
+              <circle cx="61.5" cy="44.5" r="3.7" fill="#2D3139" />
+              <circle cx="60.2" cy="43.1" r="1.3" fill="#FFFFFF" />
+            </g>
+            <g class="wg-glasses">
+              <circle cx="38.5" cy="44.5" r="7.4" fill="rgba(255,255,255,0.22)" stroke="#3E434E" stroke-width="1.6" />
+              <circle cx="61.5" cy="44.5" r="7.4" fill="rgba(255,255,255,0.22)" stroke="#3E434E" stroke-width="1.6" />
+              <line x1="46" y1="44.5" x2="54" y2="44.5" stroke="#3E434E" stroke-width="1.6" />
+            </g>
+            <g class="wg-cheer">
+              <path d="M35 46 Q38.5 41 42 46" stroke="#2D3139" stroke-width="2.4" stroke-linecap="round" fill="none" />
+              <path d="M58 46 Q61.5 41 65 46" stroke="#2D3139" stroke-width="2.4" stroke-linecap="round" fill="none" />
+              <path d="M82 30 L83.2 33.2 L86.4 34.4 L83.2 35.6 L82 38.8 L80.8 35.6 L77.6 34.4 L80.8 33.2 Z" fill="#F59E0B" />
+            </g>
+            <path class="wg-mouth" d="M45.5 54.3 Q47.8 56.8 50 54.3 Q52.2 56.8 54.5 54.3" stroke="#7A6252" stroke-width="1.7" stroke-linecap="round" fill="none" />
+          </svg>
+        </div>
+
+        <div class="wg-focus-body">
+          <div class="wg-kicker" id="wg-kicker">最近关注</div>
+          <div class="wg-title" id="wg-focus-title">正在读取你的日程…</div>
+          <div class="wg-sub" id="wg-focus-sub">双击卡片打开完整工作台</div>
+        </div>
+
+        <span class="wg-badge is-calm" id="wg-badge">--</span>
+      </section>
+
+      <!-- 按日倒计时 / 正计时 -->
+      <div class="wg-timers" id="wg-timers"></div>
+
+      <!-- 今日安排与近期 DDL -->
+      <div class="wg-list-head">
+        <span>今日安排 &amp; 近期 DDL</span>
+        <span class="wg-count" id="wg-count">0 项</span>
+      </div>
+      <div class="wg-list" id="wg-list"></div>
+
+      <div class="wg-note">
+        <span class="wg-note-paw" aria-hidden="true">🐾</span>
+        <span id="wg-note-text">团子陪你一起把今天的任务啃完~</span>
+      </div>
+
+      <!-- 快捷输入 -->
+      <form class="wg-form" id="wg-form" autocomplete="off">
+        <input
+          id="wg-input"
+          type="text"
+          placeholder="随手记一条日程或 DDL…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit">写入</button>
+      </form>
+
+      <div class="wg-flash" id="wg-flash" role="status" aria-live="polite"></div>
+
+      <footer class="wg-foot">
+        <span class="wg-hint">双击卡片 · 展开工作台</span>
+        <button class="wg-work" id="wg-work" type="button">工作台 ↗</button>
+      </footer>
+    </div>
+  </body>
+</html>

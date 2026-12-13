@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小仓鼠工作台</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="p-3 flex flex-col min-h-screen select-none" data-app="main">
+
+  <!-- 全局轻提示 -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
+
+  <!-- 隐藏的 JSON 备份导入文件选择器 -->
+  <input id="backup-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportJsonFile(event)" />
+
+  <!-- ===================================================================== -->
+  <!-- 模式 A：完整三竖栏桌面工作台                                            -->
+  <!-- ===================================================================== -->
+  <div id="full-workspace" class="w-full max-w-[1660px] min-w-[1120px] mx-auto flex flex-col gap-2.5 flex-1">
+
+    <!-- 顶部极简控制条（无标题横幅、无调休开关，含初始化/备份与桌面小组件切换） -->
+    <header class="app-header glass-panel rounded-2xl px-4 py-2 flex items-center justify-between gap-3 shrink-0" data-tauri-drag-region>
+      <div class="flex items-center gap-2 text-xs flex-wrap" data-tauri-drag-region>
+        <span class="app-brand flex items-center gap-1 text-[13px] font-bold text-[#2D3139] shrink-0" data-tauri-drag-region>
+          <span class="text-base leading-none">🐹</span>小仓鼠工作台
+        </span>
+        <span class="px-2.5 py-0.5 rounded-lg glass-card font-bold text-[#2D3139]" data-tauri-drag-region>正常周运行</span>
+        <span id="top-date-label" class="font-bold text-[#2D3139]" data-tauri-drag-region>2026年12月13日 周日</span>
+        <span id="top-lunar-label" class="text-[#5A606E]" data-tauri-drag-region>冬月初五</span>
+        <span id="top-festival-pill" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md" data-tauri-drag-region></span>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs flex-wrap" data-tauri-drag-region>
+        <!-- 快速预览节日月份胶囊 -->
+        <div class="inline-flex items-center rounded-xl glass-subtle p-0.5 text-[11px]">
+          <button onclick="jumpToMonth('2026-12-25')" class="px-2 py-1 rounded-lg hover:bg-white text-[#2D3139] font-medium transition">
+            12月(圣诞)
+          </button>
+          <button onclick="jumpToMonth('2027-02-06')" class="px-2 py-1 rounded-lg hover:bg-white text-[#2D3139] font-medium transition">
+            2月(春节)
+          </button>
+        </div>
+
+        <button onclick="openModal('modal-init-manage')" class="px-2.5 py-1.5 rounded-xl glass-card hover:bg-white text-[#2D3139] font-semibold transition">
+          初始化 / 备份
+        </button>
+
+        <button onclick="openModal('modal-import')" class="px-2.5 py-1.5 rounded-xl glass-card hover:bg-white text-[#2D3139] font-semibold transition">
+          + 导入课表
+        </button>
+
+        <button onclick="openDesktopWidget()" class="px-3 py-1.5 rounded-xl bg-[#2D3139] hover:bg-[#3E434E] text-white font-semibold transition" title="在桌面右下角唤出透明的桌面小组件窗口">
+          桌面小组件 ↗
+        </button>
+      </div>
+    </header>
+
+    <!-- 严格横向三竖栏并排：左(285px) | 中(最宽 flex:1) | 右(310px) -->
+    <main class="tri-layout flex-1 h-[calc(100vh-76px)] min-h-[660px]">
+
+      <!-- ================================================================= -->
+      <!-- 1. 左竖栏 (285px)：仓鼠桌宠独立区 -> 智能对话排期区 -> 桌面文件夹区 -->
+      <!-- ================================================================= -->
+      <aside class="col-left glass-panel rounded-2xl flex flex-col overflow-hidden">
+
+        <!-- 1A. 顶部：小仓鼠桌宠独立展示区（上下严格留白，绝不与文字重叠） -->
+        <div class="pt-3 pb-2.5 px-3 border-b border-slate-300/60 bg-white/30 flex flex-col items-center shrink-0">
+          <div onclick="cycleHamsterMood()" class="w-24 h-24 rounded-2xl glass-card flex items-center justify-center cursor-pointer hover:bg-white/95 transition" title="点击切换小仓鼠表情">
+            <svg id="hamster-svg" width="84" height="84" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="hamster-idle">
+              <ellipse cx="50" cy="88" rx="24" ry="4.5" fill="#E3C4D1" opacity="0.55" />
+              <circle cx="28" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+              <circle cx="28" cy="26.5" r="6.2" fill="#F8B4C4" />
+              <circle cx="72" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+              <circle cx="72" cy="26.5" r="6.2" fill="#F8B4C4" />
+              <path d="M22 57 C22 30, 33 20, 50 20 C67 20, 78 30, 78 57 C78 77, 67 85, 50 85 C33 85, 22 77, 22 57 Z" fill="#FFFDF9" stroke="#D5BFA9" stroke-width="1.6" />
+              <path d="M25.5 41 C27 25, 36 20.5, 50 20.5 C64 20.5, 73 25, 74.5 41 C67 37, 58 31.5, 50 35 C42 31.5, 33 37, 25.5 41 Z" fill="#E7C297" />
+              <path d="M22.5 52 C25 49, 28 51, 28 56 C28 61, 24 62, 22.5 59 Z" fill="#E7C297" opacity="0.85" />
+              <path d="M77.5 52 C75 49, 72 51, 72 56 C72 61, 76 62, 77.5 59 Z" fill="#E7C297" opacity="0.85" />
+              <ellipse cx="31" cy="54" rx="8.2" ry="6.5" fill="#FFF7EC" />
+              <ellipse cx="69" cy="54" rx="8.2" ry="6.5" fill="#FFF7EC" />
+              <ellipse cx="31.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+              <ellipse cx="68.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+              <ellipse cx="50" cy="51" rx="2.7" ry="1.8" fill="#F0849A" />
+              <path d="M45.5 54.3 Q47.8 56.8 50 54.3 Q52.2 56.8 54.5 54.3" stroke="#7A6252" stroke-width="1.8" stroke-linecap="round" fill="none" />
+
+              <!-- 表情 1：开心啃瓜子 -->
+              <g id="expr-seed">
+                <circle class="blink-eye" cx="38.5" cy="44.5" r="3.8" fill="#2D3139" />
+                <circle cx="37.2" cy="43.1" r="1.35" fill="#FFFFFF" />
+                <circle class="blink-eye" cx="61.5" cy="44.5" r="3.8" fill="#2D3139" />
+                <circle cx="60.2" cy="43.1" r="1.35" fill="#FFFFFF" />
+                <g transform="translate(50, 68) rotate(-14)">
+                  <ellipse cx="0" cy="0" rx="6.5" ry="9.8" fill="#525764" stroke="#373B45" stroke-width="1.4" />
+                  <path d="M-2 -7 L-1.2 7 M2 -7 L1.2 7" stroke="#E5E7EE" stroke-width="1.3" stroke-linecap="round" />
+                </g>
+                <ellipse cx="42" cy="68.5" rx="4.3" ry="3.2" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+                <ellipse cx="58" cy="68.5" rx="4.3" ry="3.2" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+              </g>
+
+              <!-- 表情 2：认真戴眼镜 -->
+              <g id="expr-study" class="hidden">
+                <circle cx="38.5" cy="44.5" r="3.6" fill="#2D3139" />
+                <circle cx="37.3" cy="43.3" r="1.2" fill="#FFFFFF" />
+                <circle cx="61.5" cy="44.5" r="3.6" fill="#2D3139" />
+                <circle cx="60.3" cy="43.3" r="1.2" fill="#FFFFFF" />
+                <circle cx="38.5" cy="44.5" r="7.5" fill="rgba(255,255,255,0.22)" stroke="#3E434E" stroke-width="1.7" />
+                <circle cx="61.5" cy="44.5" r="7.5" fill="rgba(255,255,255,0.22)" stroke="#3E434E" stroke-width="1.7" />
+                <line x1="46" y1="44.5" x2="54" y2="44.5" stroke="#3E434E" stroke-width="1.7" />
+                <line x1="25" y1="42.5" x2="31" y2="44" stroke="#3E434E" stroke-width="1.4" />
+                <line x1="69" y1="44" x2="75" y2="42.5" stroke="#3E434E" stroke-width="1.4" />
+                <rect x="37" y="61" width="26" height="17" rx="3" fill="#FFFDF9" stroke="#C59B6D" stroke-width="1.4" />
+                <line x1="50" y1="61" x2="50" y2="78" stroke="#D5BFA9" stroke-width="1.2" />
+                <line x1="40" y1="66" x2="47" y2="66" stroke="#9AA0AE" stroke-width="1.2" />
+                <line x1="53" y1="66" x2="60" y2="66" stroke="#9AA0AE" stroke-width="1.2" />
+                <ellipse cx="37" cy="69" rx="3.8" ry="2.8" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.1" />
+                <ellipse cx="63" cy="69" rx="3.8" ry="2.8" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.1" />
+              </g>
+
+              <!-- 表情 3：元气举爪加油 -->
+              <g id="expr-cheer" class="hidden">
+                <path d="M33.5 45 Q38.5 39.5 43.5 45" stroke="#2D3139" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M56.5 45 Q61.5 39.5 66.5 45" stroke="#2D3139" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M81 32 L82.3 35.2 L85.5 36.5 L82.3 37.8 L81 41 L79.7 37.8 L76.5 36.5 L79.7 35.2 Z" fill="#F59E0B" />
+                <ellipse cx="26" cy="59" rx="4.5" ry="3.5" transform="rotate(-25 26 59)" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+                <ellipse cx="74" cy="59" rx="4.5" ry="3.5" transform="rotate(25 74 59)" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+              </g>
+
+              <!-- 表情 4：犯困打盹吹泡泡 -->
+              <g id="expr-sleepy" class="hidden">
+                <path d="M34 45.5 Q38.5 49 43 45.5" stroke="#2D3139" stroke-width="2.2" stroke-linecap="round" fill="none" />
+                <path d="M57 45.5 Q61.5 49 66 45.5" stroke="#2D3139" stroke-width="2.2" stroke-linecap="round" fill="none" />
+                <g class="sleep-bubble">
+                  <circle cx="59" cy="54" r="7.5" fill="rgba(224, 242, 254, 0.78)" stroke="#93C5FD" stroke-width="1.3" />
+                  <circle cx="56.8" cy="51.5" r="2" fill="#FFFFFF" opacity="0.9" />
+                </g>
+                <ellipse cx="42" cy="70" rx="4.2" ry="3" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+                <ellipse cx="58" cy="70" rx="4.2" ry="3" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.2" />
+              </g>
+
+              <ellipse cx="39" cy="84.5" rx="4.5" ry="2.4" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.1" />
+              <ellipse cx="61" cy="84.5" rx="4.5" ry="2.4" fill="#FDE1E7" stroke="#D5BFA9" stroke-width="1.1" />
+            </svg>
+          </div>
+
+          <!-- 独立表情切换胶囊栏 -->
+          <div class="mt-2 flex items-center justify-center gap-1 flex-wrap">
+            <button id="mood-btn-seed" onclick="setHamsterMood('seed')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2D3139] text-white transition">啃瓜子</button>
+            <button id="mood-btn-study" onclick="setHamsterMood('study')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold glass-card text-[#5A606E] hover:text-[#2D3139] transition">戴眼镜</button>
+            <button id="mood-btn-cheer" onclick="setHamsterMood('cheer')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold glass-card text-[#5A606E] hover:text-[#2D3139] transition">元气加油</button>
+            <button id="mood-btn-sleepy" onclick="setHamsterMood('sleepy')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold glass-card text-[#5A606E] hover:text-[#2D3139] transition">打盹</button>
+          </div>
+
+          <!-- 独立状态气泡文本框 -->
+          <div id="hamster-speech" class="mt-2 w-full rounded-xl glass-card px-2.5 py-1.5 text-[11px] text-[#5A606E] leading-snug text-center">
+            团子待命中~ 直接发我琐事、DDL，或说“准备四六级”出方案！
+          </div>
+        </div>
+
+        <!-- 1B. 中部：自然语言智能对话排期区 -->
+        <div class="flex-1 flex flex-col min-h-0">
+          <div id="chat-messages" class="flex-1 overflow-y-auto p-2.5 space-y-2 text-xs"></div>
+
+          <!-- 快捷指令 & 输入框 -->
+          <div class="p-2 border-t border-slate-300/60 bg-white/35 space-y-1.5 shrink-0">
+            <div id="chat-starter-chips" class="flex items-center gap-1 overflow-x-auto pb-0.5 text-[10px]">
+              <button onclick="quickChat('明天下午2点到4点图书馆看论文，周五前交实验报告')" class="shrink-0 px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[#2D3139] font-medium transition">
+                + 琐事与DDL
+              </button>
+              <button onclick="quickChat('准备四六级')" class="shrink-0 px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[#2D3139] font-medium transition">
+                规划四六级
+              </button>
+              <button onclick="openModal('modal-import')" class="shrink-0 px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[#2D3139] font-medium transition">
+                导入课表
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 glass-card rounded-xl px-2.5 py-1.5 focus-within:border-[#2D3139]">
+              <input
+                id="chat-input"
+                type="text"
+                placeholder="告诉团子你的安排、DDL或长线目标..."
+                class="w-full bg-transparent text-xs text-[#2D3139] placeholder-slate-400 focus:outline-none"
+                onkeydown="if(event.key==='Enter') submitChat()"
+              />
+              <button onclick="submitChat()" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white text-[11px] font-semibold transition">
+                发送
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1C. 底部：桌面收纳夹（拟物文件夹图标网格 + 文件夹内任意文件管理与排期） -->
+        <div class="border-t border-slate-300/75 bg-white/40 flex flex-col shrink-0 h-[215px]">
+          <div id="desktop-header" class="px-3 py-2 border-b border-slate-300/50 bg-white/35 flex items-center justify-between gap-1 shrink-0"></div>
+          <div
+            id="desktop-body"
+            ondragover="event.preventDefault(); this.classList.add('drop-highlight')"
+            ondragleave="this.classList.remove('drop-highlight')"
+            ondrop="handleDesktopDrop(event)"
+            class="flex-1 overflow-y-auto p-2.5 transition"
+          ></div>
+        </div>
+      </aside>
+
+      <!-- ================================================================= -->
+      <!-- 2. 中间最宽主竖栏 (flex: 1)：多层次日历 + 节日标签 + 并排时间轴    -->
+      <!-- ================================================================= -->
+      <section class="col-center glass-panel rounded-2xl flex flex-col overflow-hidden">
+
+        <!-- 顶部控制条：年月导航 + 双拼/全屏日视图切换 -->
+        <div class="px-4 py-2.5 border-b border-slate-300/60 bg-white/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <h2 id="cal-month-heading" class="text-sm font-bold text-[#2D3139]">2026年 12月</h2>
+            <div class="flex items-center gap-1 text-[11px]">
+              <button onclick="changeMonth(-1)" class="px-2 py-0.5 rounded-lg glass-card hover:bg-white font-bold">‹</button>
+              <button onclick="selectDate(BASE_TODAY)" class="px-2 py-0.5 rounded-lg glass-card hover:bg-white font-semibold">回到今天</button>
+              <button onclick="changeMonth(1)" class="px-2 py-0.5 rounded-lg glass-card hover:bg-white font-bold">›</button>
+            </div>
+          </div>
+
+          <div class="inline-flex items-center rounded-xl glass-subtle p-0.5 text-[11px] font-semibold">
+            <button id="view-btn-split" onclick="setCenterView('split')" class="px-2.5 py-1 rounded-lg bg-white text-[#2D3139] shadow-2xs transition">
+              月历+日排期
+            </button>
+            <button id="view-btn-day" onclick="setCenterView('day')" class="px-2.5 py-1 rounded-lg text-[#5A606E] hover:text-[#2D3139] transition">
+              全屏日视图
+            </button>
+          </div>
+        </div>
+
+        <!-- 上半部分：防溢出月日历视图（含圣诞节、春节、元旦等节日标签与 +N项 折叠） -->
+        <div id="month-section" class="px-4 pt-2.5 pb-2.5 border-b border-slate-300/60 bg-white/20 shrink-0">
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-[#5A606E] mb-1">
+            <div>周一</div><div>周二</div><div>周三</div><div>周四</div><div>周五</div><div>周六</div><div>周日</div>
+          </div>
+          <div id="month-grid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <!-- 节日标注横幅 -->
+        <div id="festival-banner" class="hidden px-4 py-2 text-xs border-b border-slate-300/60 flex items-center justify-between gap-2 shrink-0"></div>
+
+        <!-- 下半部分：当日精细安排时间轴（08:00-23:00，并发任务左右并排分列） -->
+        <div class="flex-1 flex flex-col overflow-hidden min-h-[230px]">
+          <div class="px-4 py-2 border-b border-slate-300/55 bg-white/25 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="day-title" class="text-xs font-bold text-[#2D3139]">12月13日 周日 · 当日时间轴</span>
+              <span id="day-festival-tag" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+              <span id="day-stats" class="text-[11px] text-[#5A606E]"></span>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-[10px] text-[#5A606E]">
+              <span class="hidden sm:inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#E8E4E9] border border-slate-400/70 inline-block"></span>常规课表</span>
+              <span class="hidden sm:inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-white border border-slate-300 inline-block"></span>日常/文件</span>
+              <span class="hidden sm:inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#DCFCE7] border border-[#86EFAC] inline-block"></span>长线排期</span>
+              <button onclick="rebalanceGoalTasks()" class="px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[#2D3139] font-semibold transition">
+                漏学重排摊薄
+              </button>
+              <button onclick="openModal('modal-new-event')" class="px-2 py-0.5 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white font-semibold transition">
+                + 新建日程
+              </button>
+            </div>
+          </div>
+
+          <div id="day-timeline-container" class="flex-1 overflow-y-auto p-3.5 space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- 3. 右竖栏 (310px)：按日倒/正计时（上） + 纯净单列 DDL 清单（下）    -->
+      <!-- ================================================================= -->
+      <aside class="col-right glass-panel rounded-2xl flex flex-col overflow-hidden">
+
+        <!-- 3A. 上半部分：按日倒计时 / 正计时区 -->
+        <div class="p-3 border-b border-slate-300/60 bg-white/25 shrink-0">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-[#2D3139]">按日倒计时 / 正计时</span>
+            <button onclick="openModal('modal-timer')" class="text-[11px] font-semibold px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[#2D3139] transition">
+              + 添加计时
+            </button>
+          </div>
+          <div id="timers-list" class="space-y-1.5 max-h-[175px] overflow-y-auto pr-0.5"></div>
+        </div>
+
+        <!-- 3B. 下半部分：纯净单列 DDL 清单 -->
+        <div class="flex-1 flex flex-col overflow-hidden min-h-0">
+          <div class="px-3 py-2.5 border-b border-slate-300/55 bg-white/25 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-[#2D3139]">DDL 看板</span>
+              <span id="ddl-count-pill" class="text-[10px] font-bold px-1.5 py-0.2 rounded-full glass-card text-[#2D3139]">0</span>
+            </div>
+
+            <div class="inline-flex items-center rounded-lg glass-subtle p-0.5 text-[10px]" title="分栏：按紧迫度分组；单列：纯净清单">
+              <button id="ddl-view-single" type="button" onclick="setDdlView('single')" class="px-1.5 py-0.5 rounded bg-white text-[#2D3139] font-bold">单列</button>
+              <button id="ddl-view-grouped" type="button" onclick="setDdlView('grouped')" class="px-1.5 py-0.5 rounded text-[#5A606E] font-semibold hover:text-[#2D3139]">分栏</button>
+            </div>
+            <button onclick="openModal('modal-ddl')" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white transition">
+              + 新增 DDL
+            </button>
+          </div>
+
+          <div id="ddl-single-list" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+
+          <div class="px-3 py-2 border-t border-slate-300/55 bg-white/30 text-[11px] text-[#5A606E] flex items-center justify-between shrink-0">
+            <span id="ddl-archived-label">已完成归档：0 项</span>
+            <button id="ddl-undo-btn" onclick="undoDdlComplete()" class="hidden font-semibold text-[#2D3139] hover:underline">撤销归档</button>
+          </div>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 模式 B：桌面悬浮小组件预览视图                                        -->
+  <!-- ===================================================================== -->
+  <div id="desktop-widget-view" class="hidden flex-1 flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-[360px] glass-panel rounded-3xl p-4 space-y-3 anim-in">
+      <!-- 小组件顶部栏 -->
+      <div class="flex items-center justify-between border-b border-slate-300/60 pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-lg bg-pink-100/90 text-[#B8326A] text-[10px] font-bold border border-pink-200">桌面小组件</span>
+          <span id="widget-date-str" class="text-xs font-bold text-[#2D3139]">12月13日 周日</span>
+        </div>
+        <button onclick="setWidgetMode(false)" class="px-2.5 py-1 rounded-xl bg-[#2D3139] hover:bg-[#3E434E] text-white text-[11px] font-semibold transition">
+          展开完整工作台
+        </button>
+      </div>
+
+      <!-- 小组件核心区：迷你仓鼠 + 最近倒计时/DDL -->
+      <div class="glass-card rounded-2xl p-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div onclick="cycleHamsterMood()" class="w-12 h-12 rounded-xl bg-white/80 border border-slate-200 flex items-center justify-center shrink-0 cursor-pointer" title="点击切换小仓鼠表情">
+            <svg width="42" height="42" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="hamster-idle">
+              <circle cx="28" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+              <circle cx="72" cy="26" r="11" fill="#E7C297" stroke="#C59B6D" stroke-width="1.6" />
+              <path d="M22 57 C22 30, 33 20, 50 20 C67 20, 78 30, 78 57 C78 77, 67 85, 50 85 C33 85, 22 77, 22 57 Z" fill="#FFFDF9" stroke="#D5BFA9" stroke-width="1.6" />
+              <path d="M25.5 41 C27 25, 36 20.5, 50 20.5 C64 20.5, 73 25, 74.5 41 C67 37, 58 31.5, 50 35 C42 31.5, 33 37, 25.5 41 Z" fill="#E7C297" />
+              <ellipse cx="31.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+              <ellipse cx="68.5" cy="53.5" rx="5.2" ry="3.1" fill="#F8A3B8" opacity="0.8" />
+              <circle cx="38.5" cy="44.5" r="3.8" fill="#2D3139" />
+              <circle cx="61.5" cy="44.5" r="3.8" fill="#2D3139" />
+              <ellipse cx="50" cy="51" rx="2.7" ry="1.8" fill="#F0849A" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-[#2D3139] truncate" id="widget-focus-title">最近关注</div>
+            <div class="text-[10px] text-[#5A606E] truncate" id="widget-focus-sub">随时一句话记事或看剩余天数</div>
+          </div>
+        </div>
+        <span id="widget-focus-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-rose-100 text-[#C83750] border border-rose-200 shrink-0">
+          --
+        </span>
+      </div>
+
+      <!-- 今日安排与紧迫 DDL 摘要 -->
+      <div class="space-y-1.5">
+        <div class="text-[11px] font-bold text-[#5A606E] px-0.5">今日安排 & 近期 DDL</div>
+        <div id="widget-items-list" class="space-y-1.5 max-h-[210px] overflow-y-auto"></div>
+      </div>
+
+      <!-- 小组件快捷自然语言输入 -->
+      <div class="flex items-center gap-1.5 glass-card rounded-xl px-2.5 py-1.5">
+        <input
+          id="widget-quick-input"
+          type="text"
+          placeholder="在桌面上随手记一条日程或 DDL..."
+          class="w-full bg-transparent text-xs text-[#2D3139] placeholder-slate-400 focus:outline-none"
+          onkeydown="if(event.key==='Enter') submitWidgetQuick()"
+        />
+        <button onclick="submitWidgetQuick()" class="px-2.5 py-1 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white text-[11px] font-semibold shrink-0">
+          写入
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：初次启动引导 / 初始化与备份管理                                 -->
+  <!-- ===================================================================== -->
+  <div id="modal-init-manage" class="hidden fixed inset-0 bg-slate-900/25 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-init-manage')">
+    <div class="w-full max-w-md glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-5 py-3.5 border-b border-slate-300/70 bg-white/50 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">初始化与本地数据管理</h3>
+        <button onclick="closeModal('modal-init-manage')" class="text-[#5A606E] hover:text-[#2D3139] font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-3.5 text-xs">
+        <p class="text-[#5A606E] leading-relaxed">
+          你可以选择加载示例数据体验功能，也可以一键清空所有默认内容，从空白开始填入自己的课表、DDL 与文件夹资料；支持随时导出或恢复 <span class="font-semibold text-[#2D3139]">.json</span> 本地备份。
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button onclick="initWithSampleData()" class="p-3 rounded-xl glass-card hover:bg-white text-left transition border border-slate-300/80">
+            <div class="font-bold text-[#2D3139]">加载示例数据体验</div>
+            <div class="text-[11px] text-[#5A606E] mt-0.5">填充示例课表、DDL、计时器与文件夹</div>
+          </button>
+
+          <button onclick="requestClearAllData()" class="p-3 rounded-xl bg-rose-50/90 hover:bg-rose-100/90 text-left transition border border-rose-200">
+            <div class="font-bold text-[#C83750]">清空全部内容（从零开始）</div>
+            <div class="text-[11px] text-[#8A223B] mt-0.5">清空默认课表、DDL、计时器与文件</div>
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-300/60 flex items-center justify-between gap-2">
+          <button onclick="exportBackupJson()" class="flex-1 py-2 rounded-xl glass-card hover:bg-white font-semibold text-[#2D3139] transition">
+            导出本地备份 (.json)
+          </button>
+          <button onclick="triggerImportBackupJson()" class="flex-1 py-2 rounded-xl bg-[#2D3139] hover:bg-[#3E434E] font-semibold text-white transition">
+            导入备份 (.json)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：清空确认框（替代原生 confirm）                                    -->
+  <!-- ===================================================================== -->
+  <div id="modal-confirm-clear" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-confirm-clear')">
+    <div class="w-full max-w-xs glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/50">
+        <h3 class="text-sm font-bold text-[#2D3139]">确认清空当前内容？</h3>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-[#5A606E] leading-relaxed">
+          将清空当前课表、日程、DDL、计时器与文件夹文件，保留节假日/节日日历底座与默认文件夹槽位。建议先导出 JSON 备份。
+        </p>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal('modal-confirm-clear')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E] font-semibold">取消</button>
+          <button onclick="confirmClearAllData()" class="px-3.5 py-1.5 rounded-xl bg-[#C83750] hover:bg-[#AD2940] text-white font-semibold">确认清空</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 浮层：点击月历“+N项”查看当日完整日程一览                              -->
+  <!-- ===================================================================== -->
+  <div id="modal-day-overview" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-day-overview')">
+    <div class="w-full max-w-md glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 id="overview-modal-title" class="text-sm font-bold text-[#2D3139]">当日全部日程一览</h3>
+        <button onclick="closeModal('modal-day-overview')" class="text-[#5A606E] hover:text-[#2D3139] font-bold">✕</button>
+      </div>
+      <div id="overview-modal-body" class="p-4 max-h-[65vh] overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：新建桌面文件夹                                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-new-folder" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-new-folder')">
+    <div class="w-full max-w-xs glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">新建桌面文件夹</h3>
+        <button onclick="closeModal('modal-new-folder')" class="text-[#5A606E] hover:text-[#2D3139]">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">文件夹名称</label>
+          <input id="inp-folder-name" type="text" placeholder="例如：毕业设计代码 / 组会文献" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">文件夹标签色</label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="selectFolderColor('#F4B8C8')" class="w-6 h-6 rounded-full bg-[#F4B8C8] border-2 border-[#2D3139]" data-fcolor="#F4B8C8"></button>
+            <button type="button" onclick="selectFolderColor('#F6D299')" class="w-6 h-6 rounded-full bg-[#F6D299] border border-slate-300" data-fcolor="#F6D299"></button>
+            <button type="button" onclick="selectFolderColor('#B8DFD0')" class="w-6 h-6 rounded-full bg-[#B8DFD0] border border-slate-300" data-fcolor="#B8DFD0"></button>
+            <button type="button" onclick="selectFolderColor('#C5D3EB')" class="w-6 h-6 rounded-full bg-[#C5D3EB] border border-slate-300" data-fcolor="#C5D3EB"></button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="closeModal('modal-new-folder')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="createNewFolder()" class="px-3.5 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">创建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：存入任意格式文件（.zip / .pdf / .docx / .py 等）               -->
+  <!-- ===================================================================== -->
+  <div id="modal-add-file" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-add-file')">
+    <div class="w-full max-w-sm glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">存入文件到当前文件夹</h3>
+        <button onclick="closeModal('modal-add-file')" class="text-[#5A606E] hover:text-[#2D3139]">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">完整文件名（支持 .zip / .pdf / .docx / .py 等）</label>
+          <input id="inp-file-name" type="text" placeholder="例如：实验数据集与训练脚本_v2.zip" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">文件大小备注</label>
+            <input id="inp-file-size" type="text" value="18.4 MB" class="w-full rounded-xl glass-card px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">排期处理时长</label>
+            <select id="inp-file-mins" class="w-full rounded-xl glass-card px-2.5 py-1.5">
+              <option value="45">45 分钟</option>
+              <option value="60" selected>60 分钟</option>
+              <option value="90">90 分钟</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="closeModal('modal-add-file')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="addSimulatedFile()" class="px-3.5 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">存入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：批量导入课表                                                     -->
+  <!-- ===================================================================== -->
+  <div id="modal-import" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-import')">
+    <div class="w-full max-w-lg glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-5 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">课程表批量导入</h3>
+        <button onclick="closeModal('modal-import')" class="text-[#5A606E] hover:text-[#2D3139] font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-[#5A606E]">每行一门课（格式：周几 起始-结束 课程名 地点）</span>
+          <button onclick="fillSampleCourses()" class="font-semibold text-[#2D3139] underline">填入示例</button>
+        </div>
+        <textarea id="import-textarea" rows="4" placeholder="例如：&#10;周一 14:00-15:40 概率论与数理统计 教三-101&#10;周四 16:00-17:30 科研方法论 科研楼-202" class="w-full rounded-xl glass-card p-3 text-[#2D3139] focus:outline-none"></textarea>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal('modal-import')" class="px-3.5 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="confirmBatchImport()" class="px-4 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">导入课表底座</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：新建日程时间块                                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-new-event" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-new-event')">
+    <div class="w-full max-w-sm glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">新建日程安排</h3>
+        <button onclick="closeModal('modal-new-event')" class="text-[#5A606E] hover:text-[#2D3139]">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">事项名称</label>
+          <input id="ev-inp-title" type="text" placeholder="例如：自习室整理算法笔记" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">开始时间</label>
+            <input id="ev-inp-start" type="time" value="15:00" class="w-full rounded-xl glass-card px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">结束时间</label>
+            <input id="ev-inp-end" type="time" value="16:30" class="w-full rounded-xl glass-card px-2.5 py-1.5" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">地点 / 备注</label>
+          <input id="ev-inp-room" type="text" placeholder="例如：图书馆三层" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="closeModal('modal-new-event')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="saveManualEvent()" class="px-3.5 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">添加到日历</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：新建按日倒计时 / 正计时                                         -->
+  <!-- ===================================================================== -->
+  <div id="modal-timer" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-timer')">
+    <div class="w-full max-w-sm glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">新建按日计时器</h3>
+        <button onclick="closeModal('modal-timer')" class="text-[#5A606E] hover:text-[#2D3139]">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="tm-type-down" onclick="setTimerModalKind('countdown')" class="py-1.5 rounded-xl font-bold border bg-[#2D3139] text-white border-[#2D3139]">倒计时 (还有X天)</button>
+          <button id="tm-type-up" onclick="setTimerModalKind('countup')" class="py-1.5 rounded-xl font-bold border glass-card text-[#5A606E]">正计时 (已经第X天)</button>
+        </div>
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">事项名称</label>
+          <input id="tm-inp-title" type="text" placeholder="例如：圣诞节 / 春节回家 / 早起打卡" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div>
+          <label id="tm-date-label" class="block font-semibold text-[#2D3139] mb-1">目标日期</label>
+          <input id="tm-inp-date" type="date" value="2026-12-25" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="closeModal('modal-timer')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="saveNewTimer()" class="px-3.5 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 弹窗：新增 DDL                                                        -->
+  <!-- ===================================================================== -->
+  <div id="modal-ddl" class="hidden fixed inset-0 bg-slate-900/20 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-ddl')">
+    <div class="w-full max-w-sm glass-panel rounded-2xl overflow-hidden anim-in">
+      <div class="px-4 py-3 border-b border-slate-300/70 bg-white/45 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-[#2D3139]">新增截止任务 (DDL)</h3>
+        <button onclick="closeModal('modal-ddl')" class="text-[#5A606E] hover:text-[#2D3139]">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-[#2D3139] mb-1">任务名称</label>
+          <input id="ddl-inp-title" type="text" placeholder="例如：提交操作系统实验报告" class="w-full rounded-xl glass-card px-3 py-1.5" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">截止日期</label>
+            <input id="ddl-inp-date" type="date" value="2026-12-16" class="w-full rounded-xl glass-card px-3 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-[#2D3139] mb-1">所属分类</label>
+            <input id="ddl-inp-course" type="text" value="操作系统" class="w-full rounded-xl glass-card px-3 py-1.5" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button onclick="closeModal('modal-ddl')" class="px-3 py-1.5 rounded-xl border border-slate-300 text-[#5A606E]">取消</button>
+          <button onclick="saveNewDdl()" class="px-3.5 py-1.5 rounded-xl bg-[#2D3139] text-white font-semibold">加入清单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 核心交互、初始化备份、小组件模式与 2026-2027 节日逻辑                   -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'hamster_planner_v6_state';
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    const BASE_TODAY = todayStr();
+    const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    // 2026–2027 完整节日与节气字典（无调休补班改写）
+    const FESTIVAL_MAP = {
+      '2026-12-07': { label: '大雪', type: 'solar' },
+      '2026-12-21': { label: '冬至', type: 'solar' },
+      '2026-12-24': { label: '平安夜', type: 'intl' },
+      '2026-12-25': { label: '圣诞节', type: 'intl' },
+      '2026-12-31': { label: '跨年夜', type: 'intl' },
+      '2027-01-01': { label: '元旦 · 休', type: 'holiday' },
+      '2027-01-02': { label: '元旦假期 · 休', type: 'holiday' },
+      '2027-01-03': { label: '元旦假期 · 休', type: 'holiday' },
+      '2027-01-05': { label: '小寒', type: 'solar' },
+      '2027-01-15': { label: '腊八节', type: 'trad' },
+      '2027-01-20': { label: '大寒', type: 'solar' },
+      '2027-01-30': { label: '北方小年', type: 'trad' },
+      '2027-01-31': { label: '南方小年', type: 'trad' },
+      '2027-02-04': { label: '立春', type: 'solar' },
+      '2027-02-05': { label: '除夕 · 休', type: 'holiday' },
+      '2027-02-06': { label: '春节 · 休', type: 'holiday' },
+      '2027-02-07': { label: '初二 · 休', type: 'holiday' },
+      '2027-02-08': { label: '初三 · 休', type: 'holiday' },
+      '2027-02-09': { label: '初四 · 休', type: 'holiday' },
+      '2027-02-10': { label: '初五 · 休', type: 'holiday' },
+      '2027-02-11': { label: '初六 · 休', type: 'holiday' },
+      '2027-02-14': { label: '情人节', type: 'intl' },
+      '2027-02-18': { label: '雨水', type: 'solar' },
+      '2027-02-20': { label: '元宵节', type: 'trad' },
+      '2027-03-05': { label: '惊蛰', type: 'solar' },
+      '2027-03-08': { label: '妇女节', type: 'intl' },
+      '2027-03-20': { label: '春分', type: 'solar' },
+      '2027-04-04': { label: '清明假期 · 休', type: 'holiday' },
+      '2027-04-05': { label: '清明节 · 休', type: 'holiday' },
+      '2027-04-06': { label: '清明假期 · 休', type: 'holiday' },
+      '2027-05-01': { label: '劳动节 · 休', type: 'holiday' },
+      '2027-05-02': { label: '五一假期 · 休', type: 'holiday' },
+      '2027-05-03': { label: '五一假期 · 休', type: 'holiday' },
+      '2027-05-04': { label: '青年节', type: 'trad' },
+      '2027-06-01': { label: '儿童节', type: 'intl' },
+      '2027-06-09': { label: '端午节 · 休', type: 'holiday' },
+      '2027-08-08': { label: '七夕节', type: 'trad' },
+      '2027-09-10': { label: '教师节', type: 'trad' },
+      '2027-09-15': { label: '中秋节 · 休', type: 'holiday' },
+      '2027-10-01': { label: '国庆节 · 休', type: 'holiday' },
+      '2027-10-02': { label: '国庆假期 · 休', type: 'holiday' },
+      '2027-10-03': { label: '国庆假期 · 休', type: 'holiday' }
+    };
+
+    const LUNAR_MAP = {
+      '2026-12-01': '十月廿二', '2026-12-07': '十月廿八', '2026-12-13': '冬月初五',
+      '2026-12-14': '冬月初六', '2026-12-15': '冬月初七', '2026-12-16': '冬月初八',
+      '2026-12-17': '冬月初九', '2026-12-18': '冬月初十', '2026-12-19': '冬月十一',
+      '2026-12-20': '冬月十二', '2026-12-21': '冬月十三', '2026-12-24': '冬月十六',
+      '2026-12-25': '冬月十七', '2026-12-31': '冬月廿三',
+      '2027-01-01': '冬月廿四', '2027-01-15': '腊月初八',
+      '2027-02-05': '腊月廿九', '2027-02-06': '正月初一', '2027-02-07': '正月初二',
+      '2027-02-08': '正月初三', '2027-02-09': '正月初四', '2027-02-10': '正月初五',
+      '2027-02-20': '正月十五'
+    };
+
+    const MOOD_LIST = ['seed', 'study', 'cheer', 'sleepy'];
+    const MOOD_SPEECH = {
+      seed: '团子正在开心啃瓜子~ 有什么琐事或 DDL 随时丢给我！',
+      study: '团子已戴上小眼镜！需要精读文献或拆解复习计划尽管说~',
+      cheer: '元气满满举爪加油！今天的 DDL 和计划一定能顺利拿下！',
+      sleepy: '呼噜噜… 团子吹着小泡泡打盹中，有新任务随时喊醒我哦~'
+    };
+
+    let selectedFolderColor = '#F4B8C8';
+    let timerModalKind = 'countdown';
+
+    function getSampleState() {
+      return {
+        hasInitialized: true,
+        widgetMode: false,
+        selectedDate: '2026-12-13',
+        centerView: 'split',
+        ddlView: 'single',
+        hamsterMood: 'seed',
+        openedFolderId: null,
+        folders: [
+          { id: 'fld_papers', name: '待读论文', color: '#F4B8C8' },
+          { id: 'fld_zip', name: '实验压缩包', color: '#F6D299' },
+          { id: 'fld_course', name: '课程资料', color: '#B8DFD0' }
+        ],
+        files: [
+          { id: 'fl_1', folderId: 'fld_papers', name: 'Attention_Is_All_You_Need.pdf', size: '2.1 MB', mins: 60, scheduled: false },
+          { id: 'fl_2', folderId: 'fld_papers', name: 'LoRA_Low_Rank_Adaptation.pdf', size: '3.4 MB', mins: 45, scheduled: false },
+          { id: 'fl_3', folderId: 'fld_zip', name: '算法实验二_源码与数据集.zip', size: '46.8 MB', mins: 90, scheduled: false },
+          { id: 'fl_4', folderId: 'fld_zip', name: '组会汇报PPT与演示视频.rar', size: '82.0 MB', mins: 60, scheduled: false },
+          { id: 'fl_5', folderId: 'fld_course', name: '数学分析第六章重难点讲义.docx', size: '1.5 MB', mins: 60, scheduled: false }
+        ],
+        timers: [
+          { id: 'tm_1', kind: 'countdown', title: '圣诞节', date: '2026-12-25' },
+          { id: 'tm_2', kind: 'countdown', title: '大学英语六级考试', date: '2026-12-19' },
+          { id: 'tm_3', kind: 'countdown', title: '农历春节', date: '2027-02-06' },
+          { id: 'tm_4', kind: 'countup', title: '实验室科研打卡', date: '2026-11-20' }
+        ],
+        lockedCourses: [
+          { id: 'c1', dow: 1, title: '数学分析（一）', start: '08:00', end: '09:40', room: '教二-201' },
+          { id: 'c2', dow: 1, title: '计算机导论', start: '10:00', end: '11:40', room: '信科楼-103' },
+          { id: 'c3', dow: 2, title: '线性代数与矩阵', start: '14:00', end: '15:40', room: '教一-305' },
+          { id: 'c4', dow: 3, title: '数学分析（一）', start: '08:00', end: '09:40', room: '教二-201' },
+          { id: 'c5', dow: 3, title: '课题组周会', start: '16:00', end: '17:30', room: '科研楼-408' },
+          { id: 'c6', dow: 4, title: '计算机导论', start: '10:00', end: '11:40', room: '信科楼-103' },
+          { id: 'c7', dow: 5, title: '学术英语写作', start: '10:00', end: '11:40', room: '外语楼-202' }
+        ],
+        schedules: [
+          { id: 's1', date: '2026-12-13', title: '整理本周实验数据与笔记', start: '14:30', end: '15:45', room: '图书馆三层', type: 'normal', done: false },
+          { id: 's2', date: '2026-12-13', title: '六级听力真题精听（第11套）', start: '19:30', end: '20:30', room: '自习室', type: 'goal', tag: '四六级计划', done: false },
+          { id: 's15_1', date: '2026-12-15', title: '早间六级核心高频词听写', start: '08:30', end: '09:30', room: '自习室', type: 'goal', tag: '四六级计划', done: false },
+          { id: 's15_2', date: '2026-12-15', title: '学院快递站取实验器材', start: '12:15', end: '12:45', room: '南门快递点', type: 'normal', done: false },
+          { id: 's15_3', date: '2026-12-15', title: '导师一对一开题思路沟通', start: '16:00', end: '17:00', room: '科研楼-302', type: 'normal', done: false },
+          { id: 's15_4', date: '2026-12-15', title: '并行：后端接口联调测试', start: '16:00', end: '17:15', room: '线上会议', type: 'normal', done: false },
+          { id: 's15_5', date: '2026-12-15', title: '六级写作模板整理与仿写', start: '19:30', end: '20:45', room: '图书馆四层', type: 'goal', tag: '四六级计划', done: false }
+        ],
+        ddls: [
+          { id: 'd1', title: '数学分析第6章习题册提交', dueDate: '2026-12-14', dueTime: '21:00', course: '数学分析', done: false },
+          { id: 'd2', title: '计算机导论实验二代码验收', dueDate: '2026-12-15', dueTime: '18:00', course: '计算机导论', done: false },
+          { id: 'd3', title: '课题组文献精读汇报 PPT', dueDate: '2026-12-16', dueTime: '15:00', course: '实验室', done: false },
+          { id: 'd4', title: '六级全真模拟卷三刷题复盘', dueDate: '2026-12-18', dueTime: '22:00', course: '四六级', done: false },
+          { id: 'd5', title: '学术英语摘要初稿互评', dueDate: '2026-12-20', dueTime: '23:59', course: '学术英语', done: false }
+        ],
+        archivedDdls: [],
+        messages: [
+          {
+            role: 'hamster',
+            text: '叽叽~ 我是团子！发我零碎安排、DDL 或说“准备四六级”出方案；需要清空示例或备份随时点顶部“初始化 / 备份”~'
+          }
+        ]
+      };
+    }
+
+    function getEmptyState() {
+      return {
+        hasInitialized: true,
+        widgetMode: false,
+        selectedDate: '2026-12-13',
+        centerView: 'split',
+        ddlView: 'single',
+        hamsterMood: 'cheer',
+        openedFolderId: null,
+        folders: [
+          { id: 'fld_default', name: '我的资料', color: '#F4B8C8' }
+        ],
+        files: [],
+        timers: [],
+        lockedCourses: [],
+        schedules: [],
+        ddls: [],
+        archivedDdls: [],
+        messages: [
+          {
+            role: 'hamster',
+            text: '已经为你清空示例，开启专属空白工作台啦！你可以先导入课表、添加倒计时/DDL，或者直接告诉我今天的安排~'
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let ddlView = state.ddlView === 'grouped' ? 'grouped' : 'single';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { ...getSampleState(), ...parsed };
+        }
+      } catch (e) {}
+      const init = getSampleState();
+      init.hasInitialized = false;
+      init.selectedDate = BASE_TODAY;
+      init.widgetMode = false;
+      return init;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    // ------------------ 初始化、清空与本地 JSON 备份恢复 ------------------
+    function initWithSampleData() {
+      state = getSampleState();
+      state.hasInitialized = true;
+      state.selectedDate = BASE_TODAY;
+      closeModal('modal-init-manage');
+      saveState();
+      renderAll();
+      showToast('已加载示例数据');
+    }
+
+    function requestClearAllData() {
+      closeModal('modal-init-manage');
+      openModal('modal-confirm-clear');
+    }
+
+    function confirmClearAllData() {
+      state = getEmptyState();
+      state.hasInitialized = true;
+      state.selectedDate = BASE_TODAY;
+      closeModal('modal-confirm-clear');
+      saveState();
+      renderAll();
+      showToast('已清空示例内容，进入空白工作台');
+    }
+
+    async function exportBackupJson() {
+      const payload = JSON.stringify(state, null, 2);
+      const fileName = `hamster-planner-backup-${BASE_TODAY}.json`;
+
+      // 桌面 App 内直接写盘到 ~/Downloads；浏览器里回退为下载链接
+      if (window.__saveBackup) {
+        try {
+          const savedPath = await window.__saveBackup(payload, fileName);
+          showToast(`已导出备份：${savedPath}`);
+        } catch (err) {
+          showToast(`导出失败：${err}`);
+        }
+        return;
+      }
+
+      const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已导出本地备份 (.json)');
+    }
+
+    function triggerImportBackupJson() {
+      document.getElementById('backup-file-input').click();
+    }
+
+    function handleImportJsonFile(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(String(e.target?.result || '{}'));
+          state = { ...getEmptyState(), ...parsed, hasInitialized: true };
+          closeModal('modal-init-manage');
+          saveState();
+          renderAll();
+          showToast('已成功导入本地备份');
+        } catch (err) {
+          showToast('备份文件格式无效，请检查 .json 内容');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      ev.target.value = '';
+    }
+
+    // ------------------ 桌面小组件窗口 ------------------
+    // 在 Tauri 桌面版中由 Rust/Webview 插件唤出独立透明窗口；纯浏览器里回退为内嵌预览
+    function openDesktopWidget() {
+      if (window.__openWidget) {
+        window.__openWidget();
+        return;
+      }
+      setWidgetMode(true);
+    }
+
+    // ------------------ 桌面小组件模式切换 ------------------
+    function setWidgetMode(enabled) {
+      state.widgetMode = Boolean(enabled);
+      document.getElementById('full-workspace').classList.toggle('hidden', state.widgetMode);
+      document.getElementById('desktop-widget-view').classList.toggle('hidden', !state.widgetMode);
+      saveState();
+      if (state.widgetMode) {
+        renderWidgetMode();
+      } else {
+        renderAll();
+      }
+    }
+
+    function renderWidgetMode() {
+      const dt = toDate(state.selectedDate);
+      document.getElementById('widget-date-str').textContent = `${dt.getMonth() + 1}月${dt.getDate()}日 ${WEEKDAYS[dt.getDay()]}`;
+
+      const activeDdls = state.ddls
+        .filter(d => !d.done)
+        .sort((a, b) => daysBetween(BASE_TODAY, a.dueDate) - daysBetween(BASE_TODAY, b.dueDate));
+      const nearestCd = state.timers.find(t => t.kind === 'countdown' && daysBetween(BASE_TODAY, t.date) >= 0);
+
+      if (activeDdls.length > 0) {
+        const topDdl = activeDdls[0];
+        const left = daysBetween(BASE_TODAY, topDdl.dueDate);
+        document.getElementById('widget-focus-title').textContent = `DDL：${topDdl.title}`;
+        document.getElementById('widget-focus-sub').textContent = `${topDdl.course} · ${topDdl.dueDate.slice(5)} ${topDdl.dueTime}`;
+        document.getElementById('widget-focus-badge').textContent = left <= 0 ? (left === 0 ? '今天到期' : `逾期${Math.abs(left)}天`) : `剩 ${left} 天`;
+      } else if (nearestCd) {
+        const left = daysBetween(BASE_TODAY, nearestCd.date);
+        document.getElementById('widget-focus-title').textContent = `倒计时：${nearestCd.title}`;
+        document.getElementById('widget-focus-sub').textContent = `目标日 ${nearestCd.date}`;
+        document.getElementById('widget-focus-badge').textContent = left === 0 ? '就是今天' : `还有 ${left} 天`;
+      } else {
+        document.getElementById('widget-focus-title').textContent = '暂无紧迫 DDL 或倒计时';
+        document.getElementById('widget-focus-sub').textContent = '下方可直接输入新安排';
+        document.getElementById('widget-focus-badge').textContent = '轻松';
+      }
+
+      const dayEvs = state.schedules.filter(s => s.date === state.selectedDate);
+      const dayCourses = getDayCourses(state.selectedDate);
+      const combined = [
+        ...dayCourses.map(c => ({ time: `${c.start}-${c.end}`, title: c.title, tag: '课表' })),
+        ...dayEvs.map(s => ({ time: `${s.start}-${s.end}`, title: s.title, tag: s.type === 'goal' ? '计划' : '日程' })),
+        ...activeDdls.slice(0, 3).map(d => ({ time: `DDL ${d.dueDate.slice(5)}`, title: d.title, tag: '截止' }))
+      ];
+
+      const listEl = document.getElementById('widget-items-list');
+      if (combined.length === 0) {
+        listEl.innerHTML = `<div class="text-center text-[11px] text-[#5A606E] py-5 glass-card rounded-xl">今天还没有安排，输入一句话即可添加~</div>`;
+      } else {
+        listEl.innerHTML = combined.slice(0, 6).map(item => `
+          <div class="rounded-xl px-2.5 py-1.5 glass-card flex items-center justify-between gap-2 text-[11px]">
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="font-mono text-[10px] text-[#5A606E] shrink-0">${item.time}</span>
+              <span class="font-bold text-[#2D3139] truncate">${item.title}</span>
+            </div>
+            <span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-white/80 text-[#5A606E] shrink-0">${item.tag}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function submitWidgetQuick() {
+      const inp = document.getElementById('widget-quick-input');
+      const raw = inp.value.trim();
+      if (!raw) return;
+      document.getElementById('chat-input').value = raw;
+      inp.value = '';
+      submitChat();
+      renderWidgetMode();
+    }
+
+    // ------------------ 日期与时间辅助算法 ------------------
+    function toDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function toDateStr(dt) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+    function plusDays(str, n) {
+      const dt = toDate(str);
+      dt.setDate(dt.getDate() + n);
+      return toDateStr(dt);
+    }
+    function daysBetween(aStr, bStr) {
+      return Math.round((toDate(bStr) - toDate(aStr)) / 86400000);
+    }
+    function nextWeekday(dow) {
+      const diff = (dow - toDate(BASE_TODAY).getDay() + 7) % 7;
+      return plusDays(BASE_TODAY, diff);
+    }
+    function strToMins(t) {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    }
+    function minsToStr(m) {
+      const c = Math.max(7 * 60, Math.min(23 * 60 + 30, m));
+      return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+    }
+
+    function getDayCourses(dateStr) {
+      const dow = toDate(dateStr).getDay();
+      return state.lockedCourses.filter(c => c.dow === dow);
+    }
+
+    function detectConflict(dateStr, start, end, ignoreId = null) {
+      const s = strToMins(start), e = strToMins(end);
+      for (const c of getDayCourses(dateStr)) {
+        if (s < strToMins(c.end) && e > strToMins(c.start)) {
+          return { conflict: true, reason: `与常规课表「${c.title}」(${c.start}-${c.end})重叠` };
+        }
+      }
+      for (const item of state.schedules.filter(x => x.date === dateStr && x.id !== ignoreId)) {
+        if (s < strToMins(item.end) && e > strToMins(item.start)) {
+          return { conflict: true, reason: `与日程「${item.title}」(${item.start}-${item.end})重叠` };
+        }
+      }
+      return { conflict: false, reason: '' };
+    }
+
+    function findAvailableSlot(dateStr, durationMin, preferStartMin = 9 * 60) {
+      const busy = [];
+      getDayCourses(dateStr).forEach(c => busy.push([strToMins(c.start), strToMins(c.end)]));
+      state.schedules.filter(s => s.date === dateStr).forEach(s => busy.push([strToMins(s.start), strToMins(s.end)]));
+      busy.sort((a, b) => a[0] - b[0]);
+
+      let cursor = Math.max(8 * 60, preferStartMin);
+      for (const [bs, be] of busy) {
+        if (cursor + durationMin <= bs) {
+          return { start: minsToStr(cursor), end: minsToStr(cursor + durationMin) };
+        }
+        if (be > cursor) cursor = be;
+      }
+      return { start: minsToStr(cursor), end: minsToStr(cursor + durationMin) };
+    }
+
+    // ------------------ 1A. 小仓鼠桌宠 4 表情切换 ------------------
+    function setHamsterMood(mood, customBubble = null) {
+      state.hamsterMood = mood;
+      MOOD_LIST.forEach(m => {
+        const el = document.getElementById('expr-' + m);
+        if (el) el.classList.toggle('hidden', m !== mood);
+        const btn = document.getElementById('mood-btn-' + m);
+        if (btn) {
+          btn.className = m === mood
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2D3139] text-white transition'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-semibold glass-card text-[#5A606E] hover:text-[#2D3139] transition';
+        }
+      });
+
+      const svg = document.getElementById('hamster-svg');
+      if (svg) {
+        svg.classList.remove('hamster-pop');
+        void svg.offsetWidth;
+        svg.classList.add('hamster-pop');
+      }
+
+      document.getElementById('hamster-speech').textContent = customBubble || MOOD_SPEECH[mood];
+      saveState();
+    }
+
+    function cycleHamsterMood() {
+      const idx = MOOD_LIST.indexOf(state.hamsterMood);
+      const next = MOOD_LIST[(idx + 1) % MOOD_LIST.length];
+      setHamsterMood(next);
+    }
+
+    // ------------------ 1B. 自然语言对话排期 ------------------
+    function renderChat() {
+      const box = document.getElementById('chat-messages');
+      box.innerHTML = state.messages.map(m => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex justify-end anim-in">
+              <div class="max-w-[88%] rounded-2xl rounded-tr-xs px-2.5 py-1.5 bg-[#2D3139] text-white leading-relaxed">
+                ${m.text}
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="flex flex-col items-start anim-in">
+            <div class="max-w-[96%] rounded-2xl rounded-tl-xs px-2.5 py-1.5 glass-card text-[#2D3139] leading-relaxed">
+              ${m.html || m.text}
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function quickChat(txt) {
+      document.getElementById('chat-input').value = txt;
+      submitChat();
+    }
+
+    function submitChat() {
+      const inp = document.getElementById('chat-input');
+      const raw = inp.value.trim();
+      if (!raw) return;
+      inp.value = '';
+      state.messages.push({ role: 'user', text: raw });
+
+      const delMatch = raw.match(/^(?:删除|取消|去掉)(?:日程|安排)?(.+)$/);
+      if (delMatch) {
+        const kw = delMatch[1].trim();
+        const beforeLen = state.schedules.length;
+        state.schedules = state.schedules.filter(s => !s.title.includes(kw));
+        const removed = beforeLen - state.schedules.length;
+        if (removed > 0) {
+          setHamsterMood('cheer', `已帮你删掉 ${removed} 条包含「${kw}」的日程啦~`);
+          state.messages.push({ role: 'hamster', text: `已从日历中移除包含「${kw}」的 ${removed} 项安排。` });
+        } else {
+          setHamsterMood('seed', `没找到包含「${kw}」的日程，换个关键词试试？`);
+          state.messages.push({ role: 'hamster', text: `日历里暂时没有找到包含「${kw}」的日程哦。` });
+        }
+        saveState();
+        renderAll();
+        return;
+      }
+
+      if (/四六级|期末|备考|考研|复习/.test(raw) && !/\d{1,2}点|\d{1,2}:\d{2}|倒计时/.test(raw)) {
+        const goalTitle = raw.replace(/^(我要|我想|帮我|规划)/, '').trim() || '长线目标备考';
+        setHamsterMood('study', '戴上小眼镜！先确认 3 个细节，团子马上为你定制 3 套排期方案~');
+
+        state.messages.push({
+          role: 'hamster',
+          html: `
+            <div class="space-y-2">
+              <div class="font-bold text-[#2D3139]">长线目标：「${goalTitle}」</div>
+              <div class="text-[11px] text-[#5A606E]">先确认几个小细节，帮你自动避开课表排期：</div>
+              <div class="space-y-1.5">
+                <div>
+                  <span class="text-[10px] font-semibold text-[#5A606E] block">目标截止日</span>
+                  <input id="q-goal-date" type="date" value="${plusDays(BASE_TODAY, 7)}" class="w-full rounded-lg glass-card px-2 py-1 text-[11px]" />
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <span class="text-[10px] font-semibold text-[#5A606E] block">当前基础</span>
+                    <select id="q-goal-lvl" class="w-full rounded-lg glass-card px-1.5 py-1 text-[11px]">
+                      <option value="基础薄弱">基础薄弱</option>
+                      <option value="中等稳步" selected>中等稳步</option>
+                      <option value="冲刺高分">冲刺高分</option>
+                    </select>
+                  </div>
+                  <div>
+                    <span class="text-[10px] font-semibold text-[#5A606E] block">每日投入</span>
+                    <select id="q-goal-mins" class="w-full rounded-lg glass-card px-1.5 py-1 text-[11px]">
+                      <option value="45">45分钟/天</option>
+                      <option value="60" selected>60分钟/天</option>
+                      <option value="90">90分钟/天</option>
+                    </select>
+                  </div>
+                </div>
+                <button onclick="buildGoalOptions('${goalTitle}')" class="w-full py-1.5 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white font-semibold text-[11px] transition">
+                  生成 3 套可选方案 →
+                </button>
+              </div>
+            </div>
+          `
+        });
+        saveState();
+        renderChat();
+        return;
+      }
+
+      const segments = raw.split(/[，,。；;！!]|(?:顺便|再加一个|还有|以及)/).map(s => s.trim()).filter(Boolean);
+      let logs = [];
+      let hasConflict = false;
+
+      segments.forEach(seg => {
+        const expCd = seg.match(/(?:添加|新建)?(.+?)倒计时\s*(\d{1,2})月(\d{1,2})日/);
+        const daysCd = seg.match(/(.+?)(?:倒计时)?还有\s*(\d+)\s*天/);
+        const daysCu = seg.match(/(.+?)(?:已|已经)?第\s*(\d+)\s*天/);
+
+        if (expCd) {
+          const name = expCd[1].trim() || '目标倒计时';
+          const target = `2026-${String(expCd[2]).padStart(2, '0')}-${String(expCd[3]).padStart(2, '0')}`;
+          state.timers.unshift({ id: 'tm_' + Date.now() + Math.random(), kind: 'countdown', title: name, date: target });
+          logs.push(`• 新增倒计时：<b>${name}</b>（还有 ${daysBetween(BASE_TODAY, target)} 天）`);
+          return;
+        }
+        if (daysCd) {
+          const d = parseInt(daysCd[2], 10);
+          const name = daysCd[1].replace(/^(加一个|一个)/, '').trim() || '目标倒计时';
+          state.timers.unshift({ id: 'tm_' + Date.now() + Math.random(), kind: 'countdown', title: name, date: plusDays(BASE_TODAY, d) });
+          logs.push(`• 新增倒计时：<b>${name}</b>（还有 ${d} 天）`);
+          return;
+        }
+        if (daysCu) {
+          const d = parseInt(daysCu[2], 10);
+          const name = daysCu[1].replace(/^(加一个|一个|坚持)/, '').trim() || '习惯打卡';
+          state.timers.push({ id: 'tm_' + Date.now() + Math.random(), kind: 'countup', title: name, date: plusDays(BASE_TODAY, -(d - 1)) });
+          logs.push(`• 新增正计时：<b>${name}</b>（已经第 ${d} 天）`);
+          return;
+        }
+
+        let targetDate = state.selectedDate;
+        if (seg.includes('明天')) targetDate = plusDays(BASE_TODAY, 1);
+        else if (seg.includes('后天')) targetDate = plusDays(BASE_TODAY, 2);
+        else if (seg.includes('周五')) targetDate = nextWeekday(5);
+        else if (seg.includes('周四')) targetDate = nextWeekday(4);
+        else if (seg.includes('周三')) targetDate = nextWeekday(3);
+        else if (seg.includes('周二')) targetDate = nextWeekday(2);
+        else if (seg.includes('周一')) targetDate = nextWeekday(1);
+
+        if (/前交|截止|ddl|DDL|之前交|前完成/.test(seg)) {
+          const title = seg.replace(/(今天|明天|后天|这周[一二三四五六日]|周[一二三四五六日])?(之前|前)?(要|需)?(交|提交)?/, '').trim() || seg;
+          state.ddls.unshift({ id: 'd_' + Date.now() + Math.random(), title, dueDate: targetDate, dueTime: '21:00', course: '对话录入', done: false });
+          logs.push(`• 写入 DDL 看板：<b>${title}</b>（${targetDate.slice(5)} 截止）`);
+          return;
+        }
+
+        const slot = extractTimeSlot(seg);
+        const locMatch = seg.match(/(?:去|在)([\u4e00-\u9fa5A-Za-z0-9]{2,6}?)(?:看|写|做|改|开|拿|取|学习|自习|$)/);
+        const title = seg
+          .replace(/(今天|明天|后天|周[一二三四五六日]|上午|下午|晚上|今晚)/g, '')
+          .replace(/\d{1,2}[:：点]\d{0,2}(半)?\s*(?:到|至|-|~)?\s*\d{0,2}[:：点]?\d{0,2}(半)?/g, '')
+          .replace(/^(去|在|和|跟)/, '')
+          .trim() || seg;
+
+        if (slot) {
+          const conf = detectConflict(targetDate, slot.start, slot.end);
+          if (conf.conflict) hasConflict = true;
+          state.schedules.push({
+            id: 's_' + Date.now() + Math.random(),
+            date: targetDate,
+            title,
+            start: slot.start,
+            end: slot.end,
+            room: locMatch ? locMatch[1] : '',
+            type: 'normal',
+            done: false
+          });
+          state.selectedDate = targetDate;
+          logs.push(`• 标注到日历：<b>${title}</b>（${targetDate.slice(5)} ${slot.start}-${slot.end}${conf.conflict ? ' <span class="text-[#D6455D] font-bold">[冲突]</span>' : ''}）`);
+        } else {
+          const free = findAvailableSlot(targetDate, 45, 16 * 60);
+          state.schedules.push({
+            id: 's_' + Date.now() + Math.random(),
+            date: targetDate,
+            title,
+            start: free.start,
+            end: free.end,
+            room: '',
+            type: 'normal',
+            done: false
+          });
+          state.selectedDate = targetDate;
+          logs.push(`• 填入空闲槽：<b>${title}</b>（${targetDate.slice(5)} ${free.start}-${free.end}）`);
+        }
+      });
+
+      setHamsterMood(
+        hasConflict ? 'study' : 'cheer',
+        hasConflict ? '发现时间冲突啦！已在日历中并排显示并标红，可点击“顺延至空闲槽”错开~' : '都帮你妥妥安排进中间日历和右边清单里啦！'
+      );
+      state.messages.push({ role: 'hamster', html: `<div class="space-y-1">${logs.join('<br/>')}</div>` });
+      saveState();
+      renderAll();
+    }
+
+    function buildGoalOptions(goalTitle) {
+      const mins = parseInt(document.getElementById('q-goal-mins')?.value || '60', 10);
+      const lvl = document.getElementById('q-goal-lvl')?.value || '中等稳步';
+      const plans = [
+        { name: '方案A · 稳扎稳打型', dur: mins, desc: `针对「${lvl}」，每天 ${mins} 分钟，按“核心梳理→专项训练→错题复盘”循序推进。` },
+        { name: '方案B · 高压冲刺型', dur: mins + 30, desc: `每天 ${mins + 30} 分钟集中攻坚高频考点与全真套卷。` },
+        { name: '方案C · 碎片见缝插针型', dur: 30, desc: `每天 30 分钟轻量化微任务，自动塞进课间空隙。` }
+      ];
+      window._goalPlans = { goalTitle, plans };
+
+      state.messages.push({
+        role: 'hamster',
+        html: `
+          <div class="space-y-1.5">
+            <div class="font-bold text-[#2D3139]">为你生成了 3 套「${goalTitle}」方案：</div>
+            ${plans.map((p, idx) => `
+              <div class="p-2 rounded-xl glass-subtle space-y-1">
+                <div class="font-bold text-[#2D3139]">${p.name}</div>
+                <div class="text-[11px] text-[#5A606E]">${p.desc}</div>
+                <button onclick="applyGoalPlan(${idx})" class="w-full py-1 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white text-[11px] font-semibold">
+                  选用并一键铺入日历
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        `
+      });
+      saveState();
+      renderChat();
+    }
+
+    function applyGoalPlan(idx) {
+      const cache = window._goalPlans;
+      if (!cache) return;
+      const chosen = cache.plans[idx];
+      const stages = ['核心知识框架梳理', '高频题型专项精练', '薄弱错题本复盘', '全真模考实战演练'];
+      for (let i = 0; i < 4; i++) {
+        const dStr = plusDays(BASE_TODAY, i);
+        const slot = findAvailableSlot(dStr, chosen.dur, 19 * 60 + 30);
+        state.schedules.push({
+          id: 'gp_' + Date.now() + '_' + i,
+          date: dStr,
+          title: `${cache.goalTitle} · ${stages[i]}`,
+          start: slot.start,
+          end: slot.end,
+          room: '自习室',
+          type: 'goal',
+          tag: chosen.name.split('·')[1].trim(),
+          done: false
+        });
+      }
+      state.ddls.push({
+        id: 'gd_' + Date.now(),
+        title: `${cache.goalTitle} · 阶段成果验收`,
+        dueDate: plusDays(BASE_TODAY, 4),
+        dueTime: '21:00',
+        course: cache.goalTitle,
+        done: false
+      });
+      setHamsterMood('cheer', `已按「${chosen.name}」自动避开课表铺入日历，并添加了阶段 DDL~`);
+      state.messages.push({ role: 'hamster', text: `已将「${chosen.name}」铺入未来 4 天日历，并在右侧 DDL 看板生成了阶段验收节点！` });
+      saveState();
+      renderAll();
+    }
+
+    function extractTimeSlot(str) {
+      const isPm = /下午|晚上|今晚|傍晚/.test(str);
+      const range = str.match(/(\d{1,2})(?:[:：点](\d{1,2}|半)?)?\s*(?:到|至|-|~)\s*(\d{1,2})(?:[:：点](\d{1,2}|半)?)?/);
+      if (range) {
+        let h1 = parseInt(range[1], 10);
+        let m1 = range[2] === '半' ? 30 : (range[2] ? parseInt(range[2], 10) : 0);
+        let h2 = parseInt(range[3], 10);
+        let m2 = range[4] === '半' ? 30 : (range[4] ? parseInt(range[4], 10) : 0);
+        if (isPm && h1 < 12) h1 += 12;
+        if (isPm && h2 < 12) h2 += 12;
+        if (h2 < h1 && h2 + 12 <= 23) h2 += 12;
+        return { start: minsToStr(h1 * 60 + m1), end: minsToStr(h2 * 60 + m2) };
+      }
+      const single = str.match(/(\d{1,2})[:：点](\d{1,2}|半)?/);
+      if (single) {
+        let h = parseInt(single[1], 10);
+        let m = single[2] === '半' ? 30 : (single[2] ? parseInt(single[2], 10) : 0);
+        if (isPm && h < 12) h += 12;
+        const sm = h * 60 + m;
+        return { start: minsToStr(sm), end: minsToStr(sm + 60) };
+      }
+      return null;
+    }
+
+    // ------------------ 1C. 桌面收纳夹 ------------------
+    function renderMiniDesktop() {
+      const hdr = document.getElementById('desktop-header');
+      const body = document.getElementById('desktop-body');
+
+      if (!state.openedFolderId) {
+        hdr.innerHTML = `
+          <div class="flex items-center gap-1.5 text-xs font-bold text-[#2D3139]">
+            <span>桌面收纳夹</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded-full glass-subtle text-[#5A606E]">${state.folders.length} 个文件夹</span>
+          </div>
+          <button onclick="openModal('modal-new-folder')" class="px-2 py-0.5 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white text-[10px] font-semibold transition">
+            + 新建文件夹
+          </button>
+        `;
+
+        body.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            ${state.folders.map(f => {
+              const fileCount = state.files.filter(fl => fl.folderId === f.id).length;
+              return `
+                <div onclick="openFolder('${f.id}')" class="group relative cursor-pointer rounded-xl p-2 glass-card hover:bg-white/95 transition flex flex-col items-center text-center">
+                  ${state.folders.length > 1 ? `
+                    <button onclick="event.stopPropagation(); deleteFolder('${f.id}')" class="opacity-0 group-hover:opacity-100 absolute top-1 right-1.5 text-[10px] text-slate-400 hover:text-[#D6455D]" title="删除文件夹">✕</button>
+                  ` : ''}
+                  <svg width="42" height="36" viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 9C4 6.79086 5.79086 5 8 5H18.5L22 9.5H40C42.2091 9.5 44 11.2909 44 13.5V32C44 34.2091 42.2091 36 40 36H8C5.79086 36 4 34.2091 4 32V9Z" fill="${f.color}" stroke="#8D93A0" stroke-width="1.3"/>
+                    <rect x="8" y="13" width="32" height="6" rx="2" fill="#FFFFFF" opacity="0.72"/>
+                    <path d="M4 16.5C4 15.1193 5.11929 14 6.5 14H41.5C42.8807 14 44 15.1193 44 16.5V32C44 34.2091 42.2091 36 40 36H8C5.79086 36 4 34.2091 4 32V16.5Z" fill="${f.color}" fill-opacity="0.88" stroke="#8D93A0" stroke-width="1.3"/>
+                  </svg>
+                  <div class="mt-1 text-[11px] font-bold text-[#2D3139] w-full truncate" title="${f.name}">${f.name}</div>
+                  <div class="text-[9px] text-[#5A606E]">${fileCount} 项</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="mt-2 text-center text-[10px] text-[#5A606E]">
+            点击文件夹打开 · 支持直接拖拽电脑压缩包/PDF到此
+          </div>
+        `;
+      } else {
+        const folder = state.folders.find(f => f.id === state.openedFolderId) || state.folders[0];
+        const items = state.files.filter(fl => fl.folderId === folder.id);
+
+        hdr.innerHTML = `
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button onclick="closeFolder()" class="px-2 py-0.5 rounded-lg glass-card hover:bg-white text-[10px] font-bold text-[#2D3139] shrink-0">
+              ← 返回
+            </button>
+            <span class="text-xs font-bold text-[#2D3139] truncate">${folder.name}</span>
+          </div>
+          <button onclick="openModal('modal-add-file')" class="px-2 py-0.5 rounded-lg bg-[#2D3139] hover:bg-[#3E434E] text-white text-[10px] font-semibold shrink-0">
+            + 存入文件
+          </button>
+        `;
+
+        if (items.length === 0) {
+          body.innerHTML = `
+            <div class="h-full rounded-xl border border-dashed border-slate-300/80 flex flex-col items-center justify-center text-center p-3 text-[11px] text-[#5A606E]">
+              <div>「${folder.name}」目前为空</div>
+              <div class="text-[10px] mt-0.5">可直接把电脑里的 .zip / .pdf / .docx 拖进来，或点右上“+ 存入文件”</div>
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="space-y-1.5">
+              ${items.map(fl => {
+                const ext = (fl.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+                const extBadgeClass = /ZIP|RAR|7Z/.test(ext)
+                  ? 'bg-amber-100 text-amber-800 border-amber-200'
+                  : (/PDF/.test(ext) ? 'bg-rose-100 text-[#C83750] border-rose-200' : 'bg-sky-100 text-sky-800 border-sky-200');
+                return `
+                  <div class="group rounded-xl px-2 py-1.5 glass-card flex items-center justify-between gap-1.5 text-[11px]">
+                    <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                      <span class="px-1 py-0.5 rounded text-[9px] font-bold border shrink-0 ${extBadgeClass}">${ext}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-[#2D3139] truncate" title="${fl.name}">${fl.name}</div>
+                        <div class="text-[9px] text-[#5A606E]">${fl.size} · 预计 ${fl.mins} 分钟</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button onclick="scheduleDesktopFile('${fl.id}')" class="px-2 py-0.5 rounded-md font-semibold text-[10px] transition ${
+                        fl.scheduled ? 'bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]' : 'bg-[#2D3139] hover:bg-[#3E434E] text-white'
+                      }">
+                        ${fl.scheduled ? '已排期' : '排期'}
+                      </button>
+                      <button onclick="deleteDesktopFile('${fl.id}')" class="opacity-0 group-hover:opacity-100 text-[10px] text-slate-400 hover:text-[#D6455D] px-0.5">✕</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      }
+    }
+
+    function openFolder(fid) {
+      state.openedFolderId = fid;
+      saveState();
+      renderMiniDesktop();
+    }
+
+    function closeFolder() {
+      state.openedFolderId = null;
+      saveState();
+      renderMiniDesktop();
+    }
+
+    function selectFolderColor(hex) {
+      selectedFolderColor = hex;
+      document.querySelectorAll('[data-fcolor]').forEach(btn => {
+        btn.className = btn.dataset.fcolor === hex
+          ? 'w-6 h-6 rounded-full border-2 border-[#2D3139]'
+          : 'w-6 h-6 rounded-full border border-slate-300';
+      });
+    }
+
+    function createNewFolder() {
+      const name = document.getElementById('inp-folder-name').value.trim();
+      if (!name) return;
+      const fid = 'fld_' + Date.now();
+      state.folders.push({ id: fid, name, color: selectedFolderColor });
+      state.openedFolderId = fid;
+      document.getElementById('inp-folder-name').value = '';
+      closeModal('modal-new-folder');
+      saveState();
+      renderMiniDesktop();
+      showToast(`已新建文件夹「${name}」`);
+    }
+
+    function deleteFolder(fid) {
+      state.folders = state.folders.filter(f => f.id !== fid);
+      state.files = state.files.filter(fl => fl.folderId !== fid);
+      if (state.openedFolderId === fid) state.openedFolderId = null;
+      saveState();
+      renderMiniDesktop();
+    }
+
+    function addSimulatedFile() {
+      const name = document.getElementById('inp-file-name').value.trim();
+      const size = document.getElementById('inp-file-size').value.trim() || '5.2 MB';
+      const mins = parseInt(document.getElementById('inp-file-mins').value, 10);
+      if (!name) return;
+      const targetFid = state.openedFolderId || state.folders[0]?.id;
+      state.files.unshift({ id: 'fl_' + Date.now(), folderId: targetFid, name, size, mins, scheduled: false });
+      document.getElementById('inp-file-name').value = '';
+      closeModal('modal-add-file');
+      saveState();
+      renderMiniDesktop();
+      showToast(`已存入「${name}」`);
+    }
+
+    function handleDesktopDrop(ev) {
+      ev.preventDefault();
+      ev.currentTarget.classList.remove('drop-highlight');
+      const dropped = ev.dataTransfer?.files;
+      if (!dropped || dropped.length === 0) return;
+
+      const targetFid = state.openedFolderId || state.folders[0]?.id;
+      Array.from(dropped).forEach(f => {
+        const kb = Math.max(1, Math.round(f.size / 1024));
+        const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+        state.files.unshift({
+          id: 'fl_' + Date.now() + Math.random(),
+          folderId: targetFid,
+          name: f.name,
+          size: sizeLabel,
+          mins: 60,
+          scheduled: false
+        });
+      });
+
+      state.openedFolderId = targetFid;
+      setHamsterMood('study', `收到 ${dropped.length} 份新文件！已放进桌面文件夹，随时点“排期”安排处理~`);
+      saveState();
+      renderMiniDesktop();
+      showToast(`已存入 ${dropped.length} 份文件`);
+    }
+
+    function scheduleDesktopFile(fileId) {
+      const fl = state.files.find(x => x.id === fileId);
+      if (!fl) return;
+      const free = findAvailableSlot(state.selectedDate, fl.mins, 14 * 60);
+      state.schedules.push({
+        id: 'sf_' + Date.now(),
+        date: state.selectedDate,
+        title: `研读/处理：${fl.name}`,
+        start: free.start,
+        end: free.end,
+        room: '桌面收纳夹',
+        type: 'file',
+        done: false
+      });
+      fl.scheduled = true;
+      setHamsterMood('study', `已将「${fl.name}」排进 ${state.selectedDate.slice(5)} ${free.start}-${free.end} 空闲时段~`);
+      state.messages.push({
+        role: 'hamster',
+        html: `已从桌面收纳夹排期：<b>${fl.name}</b> → <b>${state.selectedDate.slice(5)} ${free.start}-${free.end}</b>（${fl.mins} 分钟）。`
+      });
+      saveState();
+      renderAll();
+    }
+
+    function deleteDesktopFile(fileId) {
+      state.files = state.files.filter(x => x.id !== fileId);
+      saveState();
+      renderMiniDesktop();
+    }
+
+    // ------------------ 2. 中间主竖栏：多层次日历 + 节日标签 + 并发分列 ------------------
+    function jumpToMonth(targetDateStr) {
+      state.selectedDate = targetDateStr;
+      const fest = FESTIVAL_MAP[targetDateStr];
+      if (fest) {
+        setHamsterMood('cheer', `已跳转到 ${targetDateStr}（${fest.label}）所在月份~`);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function setCenterView(v) {
+      state.centerView = v;
+      document.getElementById('view-btn-split').className = v === 'split'
+        ? 'px-2.5 py-1 rounded-lg bg-white text-[#2D3139] shadow-2xs transition'
+        : 'px-2.5 py-1 rounded-lg text-[#5A606E] hover:text-[#2D3139] transition';
+      document.getElementById('view-btn-day').className = v === 'day'
+        ? 'px-2.5 py-1 rounded-lg bg-white text-[#2D3139] shadow-2xs transition'
+        : 'px-2.5 py-1 rounded-lg text-[#5A606E] hover:text-[#2D3139] transition';
+      document.getElementById('month-section').classList.toggle('hidden', v === 'day');
+      saveState();
+    }
+
+    function selectDate(dateStr) {
+      state.selectedDate = dateStr;
+      saveState();
+      renderAll();
+    }
+
+    function changeMonth(delta) {
+      const dt = toDate(state.selectedDate);
+      dt.setMonth(dt.getMonth() + delta);
+      state.selectedDate = toDateStr(dt);
+      saveState();
+      renderAll();
+    }
+
+    function getFestivalBadgeStyle(fest) {
+      if (!fest) return '';
+      if (fest.type === 'holiday' || fest.type === 'trad') {
+        return 'bg-rose-100/95 text-[#C83750] border border-rose-200';
+      }
+      if (fest.type === 'intl') {
+        return 'bg-pink-100/95 text-[#B8326A] border border-pink-200';
+      }
+      return 'bg-emerald-100/90 text-emerald-800 border border-emerald-200';
+    }
+
+    function openDayOverviewModal(dateStr) {
+      const dt = toDate(dateStr);
+      const fest = FESTIVAL_MAP[dateStr];
+      document.getElementById('overview-modal-title').textContent =
+        `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日 ${WEEKDAYS[dt.getDay()]}${fest ? ` · ${fest.label}` : ''}`;
+
+      const courses = getDayCourses(dateStr);
+      const dayEvs = state.schedules.filter(s => s.date === dateStr);
+      const dayDdls = state.ddls.filter(d => d.dueDate === dateStr && !d.done);
+
+      let html = '';
+      if (dayDdls.length > 0) {
+        html += `<div class="font-bold text-[#C83750] mb-1">当日截止 DDL (${dayDdls.length})</div>`;
+        html += dayDdls.map(d => `
+          <div class="rounded-xl p-2.5 bg-rose-50/95 border border-rose-200 flex items-center justify-between">
+            <span class="font-bold text-[#2D3139]">${d.title}</span>
+            <span class="text-[11px] font-bold text-[#C83750]">${d.dueTime} 截止</span>
+          </div>
+        `).join('');
+      }
+
+      const timeline = [
+        ...courses.map(c => ({ ...c, kind: 'course', mins: strToMins(c.start) })),
+        ...dayEvs.map(s => ({ ...s, kind: 'event', mins: strToMins(s.start) }))
+      ].sort((a, b) => a.mins - b.mins);
+
+      html += `<div class="font-bold text-[#2D3139] mt-2 mb-1">全天课表与时间安排 (${timeline.length})</div>`;
+      if (timeline.length === 0) {
+        html += `<div class="text-center text-[#5A606E] py-4">当日暂无课表或安排</div>`;
+      } else {
+        html += timeline.map(item => `
+          <div class="rounded-xl p-2.5 glass-card flex items-center justify-between">
+            <div>
+              <span class="font-mono font-bold text-[#5A606E] mr-2">${item.start}-${item.end}</span>
+              <span class="font-bold text-[#2D3139]">${item.title}</span>
+              ${item.kind === 'course' ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.2 rounded bg-slate-200 text-[#5A606E]">常规课表</span>' : ''}
+            </div>
+            <span class="text-[11px] text-[#5A606E]">${item.room || ''}</span>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('overview-modal-body').innerHTML = html;
+      openModal('modal-day-overview');
+    }
+
+    function renderCenterCalendar() {
+      const dt = toDate(state.selectedDate);
+      const y = dt.getFullYear(), m = dt.getMonth();
+      document.getElementById('cal-month-heading').textContent = `${y}年 ${m + 1}月`;
+      document.getElementById('top-date-label').textContent = `${y}年${m + 1}月${dt.getDate()}日 ${WEEKDAYS[dt.getDay()]}`;
+      document.getElementById('top-lunar-label').textContent = LUNAR_MAP[state.selectedDate] || '';
+      document.getElementById('month-section').classList.toggle('hidden', state.centerView === 'day');
+
+      const fest = FESTIVAL_MAP[state.selectedDate];
+      const topPill = document.getElementById('top-festival-pill');
+      const festBanner = document.getElementById('festival-banner');
+      const dayFestTag = document.getElementById('day-festival-tag');
+
+      if (fest) {
+        const badgeCls = getFestivalBadgeStyle(fest);
+        topPill.className = `text-[11px] font-bold px-2 py-0.5 rounded-md ${badgeCls}`;
+        topPill.textContent = fest.label;
+        topPill.classList.remove('hidden');
+
+        dayFestTag.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeCls}`;
+        dayFestTag.textContent = fest.label;
+        dayFestTag.classList.remove('hidden');
+
+        festBanner.className = 'px-4 py-2 text-xs border-b border-slate-300/60 bg-rose-50/75 text-[#8A223B] flex items-center justify-between gap-2 shrink-0';
+        festBanner.innerHTML = `<span><b>节日标注 · ${fest.label}：</b>节日愉快！当前按正常周展示你的常规课表与个人安排。</span><span class="text-[11px] font-semibold">祝你度过愉快的一天</span>`;
+        festBanner.classList.remove('hidden');
+      } else {
+        topPill.classList.add('hidden');
+        dayFestTag.classList.add('hidden');
+        festBanner.classList.add('hidden');
+      }
+
+      const firstDay = new Date(y, m, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const startCell = new Date(y, m, 1 - startOffset);
+      const grid = document.getElementById('month-grid');
+      let gridHtml = '';
+
+      for (let i = 0; i < 35; i++) {
+        const cur = new Date(startCell);
+        cur.setDate(startCell.getDate() + i);
+        const dStr = toDateStr(cur);
+        const inMonth = cur.getMonth() === m;
+        const isSelected = dStr === state.selectedDate;
+        const isToday = dStr === BASE_TODAY;
+        const cellFest = FESTIVAL_MAP[dStr];
+
+        const activeCourses = getDayCourses(dStr);
+        const dayEvs = state.schedules.filter(s => s.date === dStr);
+        const dayDdls = state.ddls.filter(d => d.dueDate === dStr && !d.done);
+
+        const allChips = [
+          ...dayDdls.map(d => ({ text: `DDL ${d.title}`, cls: 'bg-rose-100/95 text-[#C83750] font-bold' })),
+          ...dayEvs.map(e => ({
+            text: `${e.start} ${e.title}`,
+            cls: e.type === 'goal' ? 'bg-[#DCFCE7] text-[#166534] font-medium' : 'bg-slate-200/85 text-[#2D3139] font-medium'
+          })),
+          ...activeCourses.map(c => ({ text: `${c.start} ${c.title}`, cls: 'bg-[#E8E4E9]/90 text-[#5A606E]' }))
+        ];
+
+        const visibleChips = allChips.slice(0, 2);
+        const overflowCount = allChips.length - visibleChips.length;
+
+        gridHtml += `
+          <div onclick="selectDate('${dStr}')" ondblclick="openDayOverviewModal('${dStr}')" class="cursor-pointer rounded-xl p-1.5 h-[78px] border transition flex flex-col justify-between overflow-hidden ${
+            isSelected
+              ? 'bg-white border-[#2D3139] ring-2 ring-pink-300/60 shadow-2xs'
+              : (inMonth ? 'glass-card hover:bg-white' : 'bg-white/30 border-slate-300/40 opacity-55')
+          }">
+            <div class="flex items-center justify-between gap-1 shrink-0 min-w-0">
+              <span class="text-[11px] font-bold shrink-0 ${isToday ? 'px-1.5 py-0.2 rounded-full bg-[#D6455D] text-white' : 'text-[#2D3139]'}">${cur.getDate()}</span>
+              <div class="flex items-center gap-1 min-w-0 justify-end">
+                ${cellFest ? `
+                  <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full truncate ${getFestivalBadgeStyle(cellFest)}" title="${cellFest.label}">
+                    ${cellFest.label}
+                  </span>
+                ` : `
+                  <span class="text-[9px] text-[#5A606E] truncate">${LUNAR_MAP[dStr] || ''}</span>
+                `}
+                ${overflowCount > 0 ? `
+                  <button onclick="event.stopPropagation(); openDayOverviewModal('${dStr}')" class="text-[9px] font-bold px-1 py-0.2 rounded-full bg-[#2D3139] text-white hover:bg-[#434956] shrink-0" title="查看当日全部 ${allChips.length} 项安排">
+                    +${overflowCount}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="mt-1 space-y-0.5 overflow-hidden">
+              ${visibleChips.map(ch => `<div class="text-[9px] px-1 py-0.2 rounded truncate ${ch.cls}">${ch.text}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+      grid.innerHTML = gridHtml;
+
+      document.getElementById('day-title').textContent = `${m + 1}月${dt.getDate()}日 ${WEEKDAYS[dt.getDay()]} · 当日时间轴`;
+      const courses = getDayCourses(state.selectedDate);
+      const dayItems = state.schedules.filter(s => s.date === state.selectedDate);
+      document.getElementById('day-stats').textContent = `${courses.length} 节课程 · ${dayItems.length} 项安排`;
+
+      const rawItems = [
+        ...courses.map(c => ({ ...c, rowKind: 'course', sMin: strToMins(c.start), eMin: strToMins(c.end) })),
+        ...dayItems.map(s => ({ ...s, rowKind: 'schedule', sMin: strToMins(s.start), eMin: strToMins(s.end) }))
+      ].sort((a, b) => a.sMin - b.sMin || a.eMin - b.eMin);
+
+      const timelineEl = document.getElementById('day-timeline-container');
+      if (rawItems.length === 0) {
+        timelineEl.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300/90 bg-white/45 p-6 text-center space-y-2.5 my-2">
+            <div class="text-xs font-bold text-[#2D3139]">当前日期暂无课表或安排</div>
+            <div class="text-[11px] text-[#5A606E]">可以从下方快捷填入你的第一条安排或导入课程表</div>
+            <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
+              <button onclick="openModal('modal-import')" class="px-3 py-1 rounded-xl glass-card hover:bg-white text-[11px] font-semibold text-[#2D3139]">批量导入课表</button>
+              <button onclick="openModal('modal-new-event')" class="px-3 py-1 rounded-xl bg-[#2D3139] hover:bg-[#3E434E] text-white text-[11px] font-semibold">+ 新建日程</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const clusters = [];
+      rawItems.forEach(item => {
+        const lastGroup = clusters[clusters.length - 1];
+        if (lastGroup && item.sMin < lastGroup.maxEnd) {
+          lastGroup.items.push(item);
+          lastGroup.maxEnd = Math.max(lastGroup.maxEnd, item.eMin);
+        } else {
+          clusters.push({
+            items: [item],
+            maxEnd: item.eMin
+          });
+        }
+      });
+
+      timelineEl.innerHTML = clusters.map(group => {
+        const isParallel = group.items.length > 1;
+        const gridColsClass = isParallel ? (group.items.length === 2 ? 'grid-cols-2' : 'grid-cols-3') : 'grid-cols-1';
+
+        const cardsHtml = group.items.map(item => {
+          if (item.rowKind === 'course') {
+            return `
+              <div class="rounded-xl px-3.5 py-2.5 bg-[#E8E4E9]/88 border border-slate-300/75 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="w-3.5 h-3.5 text-[#5A606E] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span class="font-mono font-bold text-[#5A606E] shrink-0">${item.start}-${item.end}</span>
+                  <span class="font-bold text-[#2D3139] truncate">${item.title}</span>
+                </div>
+                <span class="text-[11px] text-[#5A606E] shrink-0 ml-2">${item.room || '教学楼'}</span>
+              </div>
+            `;
+          } else {
+            const conf = detectConflict(state.selectedDate, item.start, item.end, item.id);
+            return `
+              <div class="rounded-xl px-3 py-2.5 transition flex items-center justify-between gap-2 text-xs ${
+                conf.conflict
+                  ? 'bg-rose-50/95 text-rose-950 conflict-card'
+                  : (item.type === 'goal' ? 'bg-[#DCFCE7]/75 border border-[#86EFAC] text-[#14532D]' : 'glass-card text-[#2D3139]')
+              }">
+                <div class="flex items-start gap-2 min-w-0">
+                  <button onclick="toggleScheduleDone('${item.id}')" class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                    item.done ? 'bg-[#2D3139] border-[#2D3139] text-white' : 'bg-white border-slate-400'
+                  }">${item.done ? '<span class="text-[10px]">✓</span>' : ''}</button>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="font-mono font-bold">${item.start}-${item.end}</span>
+                      <span class="font-bold truncate ${item.done ? 'line-through opacity-55' : ''}">${item.title}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                      ${item.room ? `<span class="text-[10px] text-[#5A606E]">${item.room}</span>` : ''}
+                      ${item.tag ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-600/15 text-emerald-900 font-semibold">${item.tag}</span>` : ''}
+                      ${item.type === 'file' ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-200/80 text-[#5A606E] font-semibold">桌面文件</span>` : ''}
+                      ${conf.conflict ? `<span class="text-[10px] text-[#D6455D] font-bold">${conf.reason}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  ${conf.conflict ? `
+                    <button onclick="resolveConflictAuto('${item.id}')" class="px-2 py-1 rounded-lg bg-[#EB576C] hover:bg-[#D9455A] text-white text-[10px] font-bold whitespace-nowrap">
+                      顺延空闲槽
+                    </button>
+                  ` : ''}
+                  <button onclick="deleteSchedule('${item.id}')" class="text-slate-400 hover:text-[#D6455D] px-1">✕</button>
+                </div>
+              </div>
+            `;
+          }
+        }).join('');
+
+        return `<div class="grid ${gridColsClass} gap-2">${cardsHtml}</div>`;
+      }).join('');
+    }
+
+    // ------------------ 3. 右竖栏：按日倒/正计时 + 纯净单列 DDL 看板 ------------------
+    function renderRightColumn() {
+      const timersEl = document.getElementById('timers-list');
+      if (state.timers.length === 0) {
+        timersEl.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-300/85 bg-white/40 p-2.5 text-center text-[11px] text-[#5A606E]">
+            暂无倒计时/正计时 · <button onclick="openModal('modal-timer')" class="font-bold text-[#2D3139] underline">添加第一个</button>
+          </div>
+        `;
+      } else {
+        timersEl.innerHTML = state.timers.map(t => {
+          if (t.kind === 'countdown') {
+            const left = daysBetween(BASE_TODAY, t.date);
+            const badge = left > 0 ? `还有 ${left} 天` : (left === 0 ? '就是今天' : `已过 ${Math.abs(left)} 天`);
+            return `
+              <div class="group rounded-xl px-3 py-1.5 glass-card flex items-center justify-between text-xs">
+                <div class="min-w-0 pr-2">
+                  <div class="font-bold text-[#2D3139] truncate">${t.title}</div>
+                  <div class="text-[10px] text-[#5A606E]">目标日 ${t.date}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-rose-100/95 text-[#C83750] border border-rose-200">${badge}</span>
+                  <button onclick="removeTimer('${t.id}')" class="opacity-0 group-hover:opacity-100 text-[10px] text-slate-400 hover:text-[#D6455D]">✕</button>
+                </div>
+              </div>
+            `;
+          } else {
+            const num = Math.max(1, daysBetween(t.date, BASE_TODAY) + 1);
+            return `
+              <div class="group rounded-xl px-3 py-1.5 glass-card flex items-center justify-between text-xs">
+                <div class="min-w-0 pr-2">
+                  <div class="font-bold text-[#2D3139] truncate">${t.title}</div>
+                  <div class="text-[10px] text-[#5A606E]">始于 ${t.date}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#DCFCE7] text-[#166534] border border-[#86EFAC]">已经第 ${num} 天</span>
+                  <button onclick="removeTimer('${t.id}')" class="opacity-0 group-hover:opacity-100 text-[10px] text-slate-400 hover:text-[#D6455D]">✕</button>
+                </div>
+              </div>
+            `;
+          }
+        }).join('');
+      }
+
+      syncDdlViewButtons();
+
+      const activeDdls = state.ddls
+        .filter(d => !d.done)
+        .sort((a, b) => daysBetween(BASE_TODAY, a.dueDate) - daysBetween(BASE_TODAY, b.dueDate));
+
+      document.getElementById('ddl-count-pill').textContent = activeDdls.length;
+      document.getElementById('ddl-archived-label').textContent = `已完成归档：${state.archivedDdls.length} 项`;
+      document.getElementById('ddl-undo-btn').classList.toggle('hidden', state.archivedDdls.length === 0);
+
+      const listEl = document.getElementById('ddl-single-list');
+      if (activeDdls.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300/85 bg-white/40 p-5 text-center space-y-2 my-2">
+            <div class="text-xs font-bold text-[#2D3139]">DDL 清单空空如也</div>
+            <div class="text-[11px] text-[#5A606E]">点击右上“+ 新增 DDL”或直接对左边小仓鼠说“周五前交报告”</div>
+          </div>
+        `;
+        return;
+      }
+
+      const ddlCard = (item) => {
+        const left = daysBetween(BASE_TODAY, item.dueDate);
+        const urgent = left <= 2;
+        const badge = left <= 0 ? (left === 0 ? '今天到期' : `逾期 ${Math.abs(left)} 天`) : `剩 ${left} 天`;
+
+        return `
+          <div class="rounded-xl p-2.5 transition anim-in ${
+            urgent ? 'bg-white/95 border border-[#EB576C]/80' : 'glass-card'
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
+                <button onclick="completeDdl('${item.id}')" class="mt-0.5 w-4 h-4 rounded border border-slate-400 hover:bg-[#2D3139] hover:text-white flex items-center justify-center shrink-0 text-[10px]" title="勾选完成">✓</button>
+                <span class="text-xs font-bold text-[#2D3139] leading-snug">${item.title}</span>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                urgent ? 'bg-rose-100 text-[#C83750]' : 'glass-subtle text-[#5A606E]'
+              }">${badge}</span>
+            </div>
+
+            <div class="mt-1.5 pl-6 flex items-center justify-between text-[11px] text-[#5A606E]">
+              <span>${item.course} · ${item.dueDate.slice(5)} ${item.dueTime}</span>
+              <button onclick="slotDdlToDay('${item.id}')" class="font-semibold text-[#2D3139] hover:underline">排入日历</button>
+            </div>
+          </div>
+        `;
+      };
+
+      if (ddlView === 'grouped') {
+        const groups = [
+          { title: '已逾期', items: activeDdls.filter(d => daysBetween(BASE_TODAY, d.dueDate) < 0) },
+          { title: '今天到期', items: activeDdls.filter(d => daysBetween(BASE_TODAY, d.dueDate) === 0) },
+          { title: '3 天内', items: activeDdls.filter(d => { const l = daysBetween(BASE_TODAY, d.dueDate); return l > 0 && l <= 3; }) },
+          { title: '再往后', items: activeDdls.filter(d => daysBetween(BASE_TODAY, d.dueDate) > 3) }
+        ].filter(g => g.items.length > 0);
+
+        listEl.innerHTML = groups.map(g => `
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5 px-0.5 pt-0.5 text-[10px] font-bold text-[#5A606E]">
+              <span>${g.title}</span>
+              <span class="px-1 rounded-full glass-subtle text-[9px]">${g.items.length}</span>
+            </div>
+            ${g.items.map(ddlCard).join('')}
+          </div>
+        `).join('');
+      } else {
+        listEl.innerHTML = activeDdls.map(ddlCard).join('');
+      }
+    }
+
+    function setDdlView(view) {
+      ddlView = view === 'grouped' ? 'grouped' : 'single';
+      state.ddlView = ddlView;
+      saveState();
+      renderRightColumn();
+    }
+
+    function syncDdlViewButtons() {
+      const single = document.getElementById('ddl-view-single');
+      const grouped = document.getElementById('ddl-view-grouped');
+      if (!single || !grouped) return;
+      single.className = ddlView === 'single'
+        ? 'px-1.5 py-0.5 rounded bg-white text-[#2D3139] font-bold'
+        : 'px-1.5 py-0.5 rounded text-[#5A606E] font-semibold hover:text-[#2D3139]';
+      grouped.className = ddlView === 'grouped'
+        ? 'px-1.5 py-0.5 rounded bg-white text-[#2D3139] font-bold'
+        : 'px-1.5 py-0.5 rounded text-[#5A606E] font-semibold hover:text-[#2D3139]';
+    }
+
+    // ------------------ 通用操作逻辑 ------------------
+    function toggleScheduleDone(id) {
+      const s = state.schedules.find(x => x.id === id);
+      if (s) {
+        s.done = !s.done;
+        saveState();
+        renderCenterCalendar();
+      }
+    }
+
+    function deleteSchedule(id) {
+      state.schedules = state.schedules.filter(x => x.id !== id);
+      saveState();
+      renderCenterCalendar();
+    }
+
+    function resolveConflictAuto(id) {
+      const s = state.schedules.find(x => x.id === id);
+      if (!s) return;
+      const dur = Math.max(30, strToMins(s.end) - strToMins(s.start));
+      const free = findAvailableSlot(s.date, dur, strToMins(s.start));
+      s.start = free.start;
+      s.end = free.end;
+      setHamsterMood('cheer', `已将「${s.title}」顺延至今日 ${free.start}-${free.end} 空闲时间槽~`);
+      saveState();
+      renderAll();
+    }
+
+    function rebalanceGoalTasks() {
+      const unDone = state.schedules.filter(s => s.date === state.selectedDate && s.type === 'goal' && !s.done);
+      if (unDone.length === 0) {
+        showToast('当日没有未完成的长线计划任务');
+        return;
+      }
+      unDone.forEach((task, idx) => {
+        const nextDay = plusDays(state.selectedDate, idx + 1);
+        const slot = findAvailableSlot(nextDay, 45, 20 * 60 + 30);
+        state.schedules.push({
+          id: 'rb_' + Date.now() + idx,
+          date: nextDay,
+          title: `${task.title}（重排摊薄）`,
+          start: slot.start,
+          end: slot.end,
+          room: '自习室',
+          type: 'goal',
+          tag: '智能摊薄',
+          done: false
+        });
+      });
+      state.schedules = state.schedules.filter(s => !(s.date === state.selectedDate && s.type === 'goal' && !s.done));
+      setHamsterMood('study', '已将今日未完成的长线任务均匀摊薄顺延至后续几天空闲时段~');
+      saveState();
+      renderAll();
+    }
+
+    function completeDdl(id) {
+      const idx = state.ddls.findIndex(d => d.id === id);
+      if (idx === -1) return;
+      const [done] = state.ddls.splice(idx, 1);
+      done.done = true;
+      state.archivedDdls.unshift(done);
+      setHamsterMood('cheer', `「${done.title}」已完成归档，奖励一颗向日葵瓜子~`);
+      saveState();
+      renderAll();
+    }
+
+    function undoDdlComplete() {
+      const item = state.archivedDdls.shift();
+      if (!item) return;
+      item.done = false;
+      state.ddls.unshift(item);
+      saveState();
+      renderAll();
+    }
+
+    function slotDdlToDay(id) {
+      const item = state.ddls.find(d => d.id === id);
+      if (!item) return;
+      const free = findAvailableSlot(item.dueDate, 60, 15 * 60);
+      state.schedules.push({
+        id: 'sd_' + Date.now(),
+        date: item.dueDate,
+        title: `推进：${item.title}`,
+        start: free.start,
+        end: free.end,
+        room: item.course,
+        type: 'normal',
+        done: false
+      });
+      state.selectedDate = item.dueDate;
+      saveState();
+      renderAll();
+      showToast(`已排入 ${item.dueDate} ${free.start}-${free.end}`);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function fillSampleCourses() {
+      document.getElementById('import-textarea').value = '周一 14:00-15:40 概率论与数理统计 教三-101\n周四 16:00-17:30 科研方法论 科研楼-202';
+    }
+    function confirmBatchImport() {
+      const raw = document.getElementById('import-textarea').value.trim();
+      const map = { '周日': 0, '周一': 1, '周二': 2, '周三': 3, '周四': 4, '周五': 5, '周六': 6 };
+      let cnt = 0;
+      raw.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+        const m = line.match(/(周[一二三四五六日])\s+(\d{2}:\d{2})-(\d{2}:\d{2})\s+(\S+)(?:\s+(\S+))?/);
+        if (m) {
+          state.lockedCourses.push({ id: 'c_' + Date.now() + Math.random(), dow: map[m[1]], start: m[2], end: m[3], title: m[4], room: m[5] || '教学楼' });
+          cnt++;
+        }
+      });
+      document.getElementById('import-textarea').value = '';
+      closeModal('modal-import');
+      saveState();
+      renderAll();
+      showToast(`已批量导入 ${cnt} 节常规课表`);
+    }
+
+    function saveManualEvent() {
+      const title = document.getElementById('ev-inp-title').value.trim();
+      const start = document.getElementById('ev-inp-start').value;
+      const end = document.getElementById('ev-inp-end').value;
+      const room = document.getElementById('ev-inp-room').value.trim();
+      if (!title || !start || !end) return;
+      state.schedules.push({
+        id: 'sm_' + Date.now(),
+        date: state.selectedDate,
+        title,
+        start,
+        end,
+        room,
+        type: 'normal',
+        done: false
+      });
+      document.getElementById('ev-inp-title').value = '';
+      document.getElementById('ev-inp-room').value = '';
+      closeModal('modal-new-event');
+      saveState();
+      renderAll();
+      showToast('已添加到当日时间轴');
+    }
+
+    function setTimerModalKind(k) {
+      timerModalKind = k;
+      document.getElementById('tm-type-down').className = k === 'countdown'
+        ? 'py-1.5 rounded-xl font-bold border bg-[#2D3139] text-white border-[#2D3139]'
+        : 'py-1.5 rounded-xl font-bold border glass-card text-[#5A606E]';
+      document.getElementById('tm-type-up').className = k === 'countup'
+        ? 'py-1.5 rounded-xl font-bold border bg-[#2D3139] text-white border-[#2D3139]'
+        : 'py-1.5 rounded-xl font-bold border glass-card text-[#5A606E]';
+      document.getElementById('tm-date-label').textContent = k === 'countdown' ? '目标日期（还有几天）' : '起始日期（已经第几天）';
+    }
+    function saveNewTimer() {
+      const title = document.getElementById('tm-inp-title').value.trim();
+      const date = document.getElementById('tm-inp-date').value;
+      if (!title || !date) return;
+      state.timers.unshift({ id: 'tm_' + Date.now(), kind: timerModalKind, title, date });
+      document.getElementById('tm-inp-title').value = '';
+      closeModal('modal-timer');
+      saveState();
+      renderRightColumn();
+      showToast('已添加按日计时');
+    }
+    function removeTimer(id) {
+      state.timers = state.timers.filter(t => t.id !== id);
+      saveState();
+      renderRightColumn();
+    }
+
+    function saveNewDdl() {
+      const title = document.getElementById('ddl-inp-title').value.trim();
+      const dueDate = document.getElementById('ddl-inp-date').value;
+      const course = document.getElementById('ddl-inp-course').value.trim() || '常规';
+      if (!title || !dueDate) return;
+      state.ddls.unshift({ id: 'd_' + Date.now(), title, dueDate, dueTime: '22:00', course, done: false });
+      document.getElementById('ddl-inp-title').value = '';
+      closeModal('modal-ddl');
+      saveState();
+      renderAll();
+      showToast('已加入 DDL 看板');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-1.5 rounded-full bg-[#2D3139]/90 text-white text-xs font-semibold shadow-md anim-in';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 2500);
+    }
+
+    function renderAll() {
+      MOOD_LIST.forEach(m => {
+        const el = document.getElementById('expr-' + m);
+        if (el) el.classList.toggle('hidden', m !== state.hamsterMood);
+        const btn = document.getElementById('mood-btn-' + m);
+        if (btn) {
+          btn.className = m === state.hamsterMood
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2D3139] text-white transition'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-semibold glass-card text-[#5A606E] hover:text-[#2D3139] transition';
+        }
+      });
+      document.getElementById('full-workspace').classList.toggle('hidden', state.widgetMode);
+      document.getElementById('desktop-widget-view').classList.toggle('hidden', !state.widgetMode);
+      if (state.widgetMode) {
+        renderWidgetMode();
+      } else {
+        renderChat();
+        renderMiniDesktop();
+        renderCenterCalendar();
+        renderRightColumn();
+      }
+    }
+
+    window.onload = function () {
+      // 桌面 App 运行时给顶部控制条留出 macOS 红绿灯位置
+      if (window.__TAURI_INTERNALS__) {
+        document.body.dataset.tauri = 'true';
+        if (state.widgetMode) {
+          state.widgetMode = false;
+          saveState();
+        }
+      }
+
+      // 弹窗里的日期默认值跟随「今天」
+      const ddlDate = document.getElementById('ddl-inp-date');
+      if (ddlDate) ddlDate.value = plusDays(BASE_TODAY, 3);
+      const tmDate = document.getElementById('tm-inp-date');
+      if (tmDate) tmDate.value = plusDays(BASE_TODAY, 7);
+
+      renderAll();
+      if (!state.hasInitialized) {
+        openModal('modal-init-manage');
+      }
+
+      // 与桌面小组件窗口共享同一份 localStorage，另一窗口写入后即时刷新
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === STORAGE_KEY) {
+          state = loadState();
+          renderAll();
+        }
+      });
+    };
+  </script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

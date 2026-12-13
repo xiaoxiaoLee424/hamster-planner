@@ -1,0 +1,170 @@
+@import "tailwindcss";
+@source "../index.html";
+@source "../src/**/*.ts";
+    * {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 45%),
+        radial-gradient(circle at 88% 90%, rgba(255, 218, 233, 0.85) 0%, rgba(255, 218, 233, 0) 52%),
+        linear-gradient(135deg, #FFF5F8 0%, #FCE7EE 50%, #F8D8E4 100%);
+      color: #2D3139;
+      overflow-x: auto;
+    }
+
+    /* 淡灰色半透明磨砂玻璃面板与卡片 */
+    .glass-panel {
+      background: rgba(244, 245, 248, 0.76);
+      backdrop-filter: blur(14px) saturate(114%);
+      -webkit-backdrop-filter: blur(14px) saturate(114%);
+      border: 1px solid rgba(206, 210, 220, 0.72);
+      box-shadow: 0 10px 28px -12px rgba(175, 118, 144, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+
+    .glass-card {
+      background: rgba(244, 245, 248, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(206, 210, 220, 0.72);
+      box-shadow: 0 2px 8px -3px rgba(45, 49, 57, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+    }
+
+    .glass-subtle {
+      background: rgba(235, 237, 242, 0.74);
+      border: 1px solid rgba(206, 210, 220, 0.64);
+    }
+
+    /* 严格横向三竖栏并排结构（中间最宽） */
+    .tri-layout {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 12px;
+      min-width: 1120px;
+    }
+
+    .col-left {
+      width: 285px;
+      min-width: 285px;
+      max-width: 285px;
+      flex-shrink: 0;
+    }
+
+    .col-center {
+      flex: 1 1 auto;
+      min-width: 500px;
+    }
+
+    .col-right {
+      width: 310px;
+      min-width: 310px;
+      max-width: 310px;
+      flex-shrink: 0;
+    }
+
+    /* 细滚动条 */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(206, 210, 220, 0.22);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(168, 173, 186, 0.55);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(128, 134, 148, 0.78);
+    }
+
+    /* 小仓鼠微动画 */
+    @keyframes hamsterIdle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-2.5px); }
+    }
+    .hamster-idle {
+      animation: hamsterIdle 3.2s ease-in-out infinite;
+    }
+
+    @keyframes hamsterPop {
+      0%, 100% { transform: scale(1, 1) translateY(0); }
+      35% { transform: scale(1.07, 0.93) translateY(2px); }
+      70% { transform: scale(0.96, 1.05) translateY(-5px); }
+    }
+    .hamster-pop {
+      animation: hamsterPop 0.45s ease-out;
+    }
+
+    @keyframes bubbleFloat {
+      0%, 100% { transform: scale(0.92) translate(0, 0); opacity: 0.78; }
+      50% { transform: scale(1.14) translate(2px, -3px); opacity: 0.96; }
+    }
+    .sleep-bubble {
+      transform-box: fill-box;
+      transform-origin: bottom left;
+      animation: bubbleFloat 2.6s ease-in-out infinite;
+    }
+
+    @keyframes eyeBlink {
+      0%, 91%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.12); }
+    }
+    .blink-eye {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: eyeBlink 3.8s infinite;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .anim-in {
+      animation: fadeSlide 0.2s ease-out forwards;
+    }
+
+    @keyframes conflictPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(235, 87, 108, 0.35); }
+      50% { box-shadow: 0 0 0 4px rgba(235, 87, 108, 0.12); }
+    }
+    .conflict-card {
+      border: 1.5px solid #EB576C !important;
+      animation: conflictPulse 2s infinite;
+    }
+
+    .drop-highlight {
+      border-color: #2D3139 !important;
+      background: rgba(255, 255, 255, 0.94) !important;
+    }
+  
+    /* —— Tauri 双窗口适配 —— */
+    html {
+      height: 100%;
+    }
+
+    /* macOS 标题栏 Overlay：给左上角红绿灯留出空间，顶部控制条整条可拖拽 */
+    body[data-tauri="true"] .app-header {
+      padding-left: 84px;
+    }
+
+    .app-brand {
+      letter-spacing: 0.02em;
+    }
+
+    .app-header {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* 小组件窗口：透明背景，卡片自身带阴影与圆角 */
+    body.widget-window {
+      background: transparent;
+      overflow: hidden;
+    }

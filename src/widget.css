@@ -1,0 +1,604 @@
+/* ============================================================
+   桌面小组件（独立透明窗口）
+   - 无边框 / 透明背景，圆角与阴影全部由 CSS 绘制
+   - 顶部 34px 是拖拽区，双击焦点卡片唤回主工作台
+   ============================================================ */
+
+:root {
+  --ink: #2d3139;
+  --muted: #5a606e;
+  --rose: #c83750;
+  --line: rgba(206, 210, 220, 0.6);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body.widget-window {
+  margin: 0;
+  padding: 9px;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* ---------------- 卡片 ---------------- */
+.wg-card {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px 11px;
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(155deg, rgba(255, 250, 252, 0.95) 0%, rgba(253, 236, 243, 0.94) 52%, rgba(249, 222, 234, 0.93) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 24px 46px -22px rgba(122, 45, 78, 0.55),
+    0 3px 12px rgba(122, 45, 78, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  animation: wgIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wgIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------------- 顶部拖拽栏 ---------------- */
+.wg-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.wg-grip {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(90, 96, 110, 0.28);
+  box-shadow: 9px 0 0 rgba(90, 96, 110, 0.28);
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.wg-chip {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 180, 196, 0.7);
+  background: rgba(253, 225, 231, 0.9);
+  color: #b8326a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.wg-date {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.wg-x {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(90, 96, 110, 0.6);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.wg-x:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--rose);
+}
+
+/* ---------------- 焦点卡片 ---------------- */
+.wg-focus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 9px 10px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 3px rgba(45, 49, 57, 0.04);
+}
+
+.wg-avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  background: linear-gradient(160deg, #fffdfb, #fdeef3);
+  border: 1px solid rgba(213, 191, 169, 0.55);
+}
+
+.wg-hamster-svg {
+  width: 42px;
+  height: 42px;
+  animation: wgIdle 3.4s ease-in-out infinite;
+}
+
+@keyframes wgIdle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.6px);
+  }
+}
+
+/* 表情：啃瓜子 / 戴眼镜 / 元气加油 / 打盹 */
+.wg-glasses,
+.wg-cheer {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.wg-eyes {
+  transition: opacity 0.2s ease;
+}
+
+.wg-card[data-mood="study"] .wg-glasses {
+  opacity: 1;
+}
+
+.wg-card[data-mood="sleepy"] .wg-eyes {
+  opacity: 0;
+}
+
+.wg-card[data-mood="sleepy"] .wg-mouth {
+  opacity: 0.5;
+}
+
+.wg-card[data-mood="cheer"] .wg-eyes {
+  opacity: 0;
+}
+
+.wg-card[data-mood="cheer"] .wg-cheer {
+  opacity: 1;
+}
+
+.wg-focus-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.wg-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(90, 96, 110, 0.75);
+}
+
+.wg-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.wg-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.wg-badge {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.wg-badge.is-calm {
+  background: rgba(220, 252, 231, 0.9);
+  border-color: #86efac;
+  color: #166534;
+}
+
+.wg-badge.is-soon {
+  background: rgba(253, 225, 231, 0.95);
+  border-color: #f8b4c4;
+  color: #b8326a;
+}
+
+.wg-badge.is-urgent {
+  background: rgba(253, 226, 231, 0.98);
+  border-color: rgba(200, 55, 80, 0.55);
+  color: var(--rose);
+  animation: wgPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes wgPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(200, 55, 80, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(200, 55, 80, 0.06);
+  }
+}
+
+/* ---------------- 倒计时 / 正计时 ---------------- */
+.wg-timers {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wg-timers:empty {
+  display: none;
+}
+
+.wg-timers::-webkit-scrollbar {
+  display: none;
+}
+
+.wg-timer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.wg-timer-kind {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  background: rgba(253, 225, 231, 0.95);
+  color: #b8326a;
+  border: 1px solid rgba(248, 180, 196, 0.6);
+}
+
+.wg-timer.is-up .wg-timer-kind {
+  background: rgba(220, 252, 231, 0.95);
+  color: #166534;
+  border-color: rgba(134, 239, 172, 0.7);
+}
+
+.wg-timer-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.wg-timer-num {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #b8326a;
+}
+
+.wg-timer.is-up .wg-timer-num {
+  color: #166534;
+}
+
+/* ---------------- 列表 ---------------- */
+.wg-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.wg-count {
+  color: rgba(90, 96, 110, 0.62);
+  font-weight: 600;
+}
+
+.wg-list.is-empty {
+  justify-content: center;
+}
+
+.wg-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.wg-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.wg-list::-webkit-scrollbar-thumb {
+  background: rgba(168, 173, 186, 0.5);
+  border-radius: 999px;
+}
+
+.wg-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-size: 11px;
+  cursor: default;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.wg-row:hover {
+  background: rgba(255, 255, 255, 0.92);
+  transform: translateX(1px);
+}
+
+.wg-row.is-ddl {
+  background: rgba(253, 236, 240, 0.78);
+  border-color: rgba(248, 180, 196, 0.55);
+}
+
+.wg-row-time {
+  flex-shrink: 0;
+  min-width: 52px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 9.5px;
+  color: rgba(90, 96, 110, 0.85);
+}
+
+.wg-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wg-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(206, 210, 220, 0.5);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.wg-row.is-ddl .wg-tag {
+  color: var(--rose);
+  border-color: rgba(200, 55, 80, 0.25);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.wg-empty {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  border-radius: 14px;
+  border: 1px dashed rgba(206, 210, 220, 0.9);
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--muted);
+  font-size: 10.5px;
+  text-align: center;
+  padding: 10px;
+}
+
+.wg-empty b {
+  color: var(--ink);
+}
+
+/* ---------------- 心情小纸条 ---------------- */
+.wg-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px dashed rgba(206, 210, 220, 0.75);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wg-note-paw {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+/* ---------------- 输入 ---------------- */
+.wg-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 4px 3px 11px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(206, 210, 220, 0.65);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.wg-form:focus-within {
+  border-color: rgba(45, 49, 57, 0.45);
+  box-shadow: 0 0 0 3px rgba(248, 180, 196, 0.25);
+}
+
+.wg-form input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font-size: 11.5px;
+  padding: 5px 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.wg-form input::placeholder {
+  color: rgba(90, 96, 110, 0.55);
+}
+
+.wg-form button {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border: none;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.wg-form button:hover {
+  background: #3e434e;
+}
+
+.wg-form button:active {
+  transform: scale(0.96);
+}
+
+/* ---------------- 轻提示 ---------------- */
+.wg-flash {
+  position: absolute;
+  left: 50%;
+  bottom: 62px;
+  transform: translate(-50%, 4px);
+  max-width: 84%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(45, 49, 57, 0.9);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.wg-flash.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------------- 底部 ---------------- */
+.wg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
+.wg-hint {
+  color: rgba(90, 96, 110, 0.72);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.wg-work {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #b8326a;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wg-work:hover {
+  text-decoration: underline;
+}
