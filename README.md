@@ -62,7 +62,7 @@
 
 > macOS 12+，通用包（Apple Silicon / Intel 均可）。
 
-1. 到 [Releases](https://github.com/xiaoxiaoLee424/hamster-planner/releases/latest) 下载 `Hamster Planner_0.1.0_universal.dmg`
+1. 到 [Releases](https://github.com/xiaoxiaoLee424/hamster-planner/releases/latest) 下载 `Hamster.Planner_0.1.0_universal.dmg`
 2. 打开 dmg，把 **Hamster Planner** 拖进「应用程序」
 3. 首次打开若提示「无法验证开发者」——这是应用未做 Apple 公证的正常现象，任选其一：
    - 右键 App → **打开** → 再点「打开」
