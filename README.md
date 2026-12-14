@@ -1,5 +1,7 @@
 <div align="center">
-  <img src="docs/icon.png" width="112" alt="Hamster Planner" />
+  <img src="docs/icon-blue.png" width="104" alt="Hamster Planner（蓝调）" />
+  &nbsp;
+  <img src="docs/icon-pink.png" width="104" alt="Hamster Planner（粉雾）" />
 
   <h1>🐹 小仓鼠工作台 · Hamster Planner</h1>
 
@@ -57,6 +59,18 @@
 - ⏳ **按日计时**：倒计时「还有 X 天」与正计时「已经第 X 天」并排显示
 - ✅ **DDL 看板**：紧迫度排序、逾期/今天/3 天内分组（分栏视图）、勾选归档与撤销、一键排入日历
 - 🧰 **初始化 / 备份**：加载示例数据、清空重来、导出/导入 JSON 备份、批量粘贴导入课表
+
+## 🎨 两套图标
+
+| 蓝调（App 默认） | 粉雾（备选） |
+| :---: | :---: |
+| <img src="docs/icon-blue.png" width="132"> | <img src="docs/icon-pink.png" width="132"> |
+
+图标主体是「日历 + 今天已完成」的勾选格，小仓鼠从页面右侧探头，白色圆角底。想换配色，用另一张 PNG 重新生成即可：
+
+```bash
+npx tauri icon docs/icon-pink.png   # 或在 docs/icon-blue.png / docs/icon-pink.png 之间切换
+```
 
 ## 📦 下载安装
 
