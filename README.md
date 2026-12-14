@@ -89,9 +89,14 @@ npx tauri icon docs/icon-pink.png   # 或在 docs/icon-blue.png / docs/icon-pink
 
 1. 到 [Releases](https://github.com/xiaoxiaoLee424/hamster-planner/releases/latest) 下载 `Hamster.Planner_0.1.0_universal.dmg`
 2. 打开 dmg，把 **Hamster Planner** 拖进「应用程序」
-3. 首次打开若提示「无法验证开发者」——这是应用未做 Apple 公证的正常现象，任选其一：
-   - 右键 App → **打开** → 再点「打开」
-   - 或执行：`xattr -dr com.apple.quarantine "/Applications/Hamster Planner.app"`
+3. **首次打开会被 macOS 拦截**（应用未做 Apple 公证）。如果弹窗只有「完成 / 移到废纸篓」，点「完成」，然后在「终端」执行：
+
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Hamster Planner.app"
+   open "/Applications/Hamster Planner.app"
+   ```
+
+   也可以：系统设置 → 隐私与安全性 → 底部「仍要打开」；或右键 App → 打开。每次更新版本后可能需要再执行一次。
 
 ## 🚀 快速开始
 
