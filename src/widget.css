@@ -602,3 +602,72 @@ body.widget-window {
 .wg-work:hover {
   text-decoration: underline;
 }
+
+/* ---------------- 蓝色主题（与主窗口同步） ---------------- */
+body[data-theme="blue"] .wg-card {
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(155deg, rgba(248, 251, 255, 0.95) 0%, rgba(232, 240, 255, 0.94) 52%, rgba(213, 227, 255, 0.93) 100%);
+  box-shadow:
+    0 24px 46px -22px rgba(45, 75, 145, 0.5),
+    0 3px 12px rgba(45, 75, 145, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+body[data-theme="blue"] .wg-avatar {
+  background: linear-gradient(160deg, #fbfdff, #eef4ff);
+  border-color: rgba(180, 200, 235, 0.55);
+}
+
+body[data-theme="blue"] .wg-chip {
+  border-color: rgba(160, 190, 255, 0.7);
+  background: rgba(230, 239, 255, 0.9);
+  color: #2B5BD7;
+}
+
+body[data-theme="blue"] .wg-x:hover {
+  color: #2B5BD7;
+}
+
+body[data-theme="blue"] .wg-badge.is-soon {
+  background: rgba(230, 239, 255, 0.95);
+  border-color: #B9CEFF;
+  color: #2B5BD7;
+}
+
+body[data-theme="blue"] .wg-timer-kind {
+  background: rgba(230, 239, 255, 0.95);
+  color: #2B5BD7;
+  border-color: rgba(160, 190, 255, 0.6);
+}
+
+body[data-theme="blue"] .wg-timer-num {
+  color: #2B5BD7;
+}
+
+body[data-theme="blue"] .wg-row.is-ddl {
+  background: rgba(238, 244, 255, 0.8);
+  border-color: rgba(160, 190, 255, 0.55);
+}
+
+body[data-theme="blue"] .wg-row.is-ddl .wg-tag {
+  color: #2B5BD7;
+  border-color: rgba(43, 91, 215, 0.25);
+}
+
+body[data-theme="blue"] .wg-form:focus-within {
+  border-color: rgba(43, 91, 215, 0.45);
+  box-shadow: 0 0 0 3px rgba(150, 180, 255, 0.25);
+}
+
+body[data-theme="blue"] .wg-work {
+  color: #3F6DF6;
+}
+
+body[data-theme="blue"] .wg-form button {
+  background: #22407F;
+}
+
+body[data-theme="blue"] .wg-form button:hover {
+  background: #2C4E9C;
+}

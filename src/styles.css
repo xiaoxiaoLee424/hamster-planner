@@ -168,3 +168,97 @@
       background: transparent;
       overflow: hidden;
     }
+
+    /* ============================================================
+       蓝色主题（顶部「粉 / 蓝」切换，桌面小组件同步）
+       ============================================================ */
+    body[data-theme="blue"] {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 45%),
+        radial-gradient(circle at 88% 90%, rgba(203, 222, 255, 0.9) 0%, rgba(203, 222, 255, 0) 52%),
+        linear-gradient(135deg, #F4F8FF 0%, #E7EFFF 50%, #D6E3FF 100%);
+    }
+
+    body[data-theme="blue"] .glass-panel {
+      background: rgba(241, 245, 253, 0.78);
+      border-color: rgba(201, 214, 238, 0.75);
+      box-shadow: 0 10px 28px -12px rgba(70, 105, 180, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+
+    body[data-theme="blue"] .glass-card {
+      background: rgba(241, 245, 253, 0.86);
+      border-color: rgba(201, 214, 238, 0.78);
+    }
+
+    body[data-theme="blue"] .glass-subtle {
+      background: rgba(232, 238, 250, 0.76);
+      border-color: rgba(201, 214, 238, 0.7);
+    }
+
+    /* 品牌粉 -> 蓝 */
+    body[data-theme="blue"] .bg-rose-100,
+    body[data-theme="blue"] .bg-pink-100\/90 {
+      background-color: #E7EEFF;
+    }
+
+    body[data-theme="blue"] .bg-rose-100\/95,
+    body[data-theme="blue"] .bg-rose-50\/95,
+    body[data-theme="blue"] .bg-pink-100\/95 {
+      background-color: rgba(231, 238, 255, 0.95);
+    }
+
+    body[data-theme="blue"] .bg-rose-50\/75 {
+      background-color: rgba(236, 242, 255, 0.85);
+    }
+
+    body[data-theme="blue"] .hover\:bg-rose-100\/90:hover {
+      background-color: rgba(236, 242, 255, 0.95);
+    }
+
+    body[data-theme="blue"] .border-rose-200,
+    body[data-theme="blue"] .border-pink-200 {
+      border-color: #C9D8FF;
+    }
+
+    body[data-theme="blue"] .ring-pink-300\/60 {
+      --tw-ring-color: rgba(140, 172, 255, 0.55);
+    }
+
+    body[data-theme="blue"] .text-\[\#C83750\] {
+      color: #2B5BD7;
+    }
+
+    body[data-theme="blue"] .text-\[\#B8326A\] {
+      color: #3F6DF6;
+    }
+
+    body[data-theme="blue"] .text-\[\#8A223B\] {
+      color: #2448B8;
+    }
+
+    /* 主按钮由墨黑改为深蓝 */
+    body[data-theme="blue"] .bg-\[\#2D3139\] {
+      background-color: #22407F;
+    }
+
+    body[data-theme="blue"] .hover\:bg-\[\#3E434E\]:hover {
+      background-color: #2C4E9C;
+    }
+
+    /* 「清空全部内容」保持警示粉红，不被主题改色 */
+    body[data-theme="blue"] [onclick="requestClearAllData()"] {
+      background: rgba(253, 240, 243, 0.92) !important;
+      border-color: #F3C2CD !important;
+    }
+
+    body[data-theme="blue"] [onclick="requestClearAllData()"]:hover {
+      background: rgba(255, 228, 235, 0.95) !important;
+    }
+
+    body[data-theme="blue"] [onclick="requestClearAllData()"] .text-\[\#C83750\] {
+      color: #C83750 !important;
+    }
+
+    body[data-theme="blue"] [onclick="requestClearAllData()"] .text-\[\#8A223B\] {
+      color: #8A223B !important;
+    }

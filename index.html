@@ -7,6 +7,13 @@
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body class="p-3 flex flex-col min-h-screen select-none" data-app="main">
+  <script>
+    // 尽早应用主题，避免切到蓝色后刷新先闪一下粉色
+    try {
+      const savedTheme = JSON.parse(localStorage.getItem('hamster_planner_v6_state') || '{}').theme;
+      if (savedTheme === 'blue') document.body.dataset.theme = 'blue';
+    } catch (e) {}
+  </script>
 
   <!-- 全局轻提示 -->
   <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
@@ -39,6 +46,15 @@
           </button>
           <button onclick="jumpToMonth('2027-02-06')" class="px-2 py-1 rounded-lg hover:bg-white text-[#2D3139] font-medium transition">
             2月(春节)
+          </button>
+        </div>
+
+        <div class="inline-flex items-center rounded-xl glass-subtle p-0.5 text-[11px] font-semibold" title="切换界面主题，桌面小组件会同步换色">
+          <button id="theme-btn-pink" type="button" onclick="setTheme('pink')" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-white text-[#2D3139] shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-[#F4B8C8]"></span>粉
+          </button>
+          <button id="theme-btn-blue" type="button" onclick="setTheme('blue')" class="flex items-center gap-1 px-2 py-1 rounded-lg text-[#5A606E] hover:text-[#2D3139]">
+            <span class="w-2 h-2 rounded-full bg-[#6C8FF7]"></span>蓝
           </button>
         </div>
 
@@ -723,6 +739,7 @@
         selectedDate: '2026-12-13',
         centerView: 'split',
         ddlView: 'single',
+        theme: 'pink',
         hamsterMood: 'seed',
         openedFolderId: null,
         folders: [
@@ -785,6 +802,7 @@
         selectedDate: '2026-12-13',
         centerView: 'split',
         ddlView: 'single',
+        theme: 'pink',
         hamsterMood: 'cheer',
         openedFolderId: null,
         folders: [
@@ -2191,7 +2209,25 @@
       setTimeout(() => el.remove(), 2500);
     }
 
+    function applyTheme() {
+      const theme = state.theme === 'blue' ? 'blue' : 'pink';
+      document.body.dataset.theme = theme;
+      const pinkBtn = document.getElementById('theme-btn-pink');
+      const blueBtn = document.getElementById('theme-btn-blue');
+      const on = 'flex items-center gap-1 px-2 py-1 rounded-lg bg-white text-[#2D3139] shadow-2xs';
+      const off = 'flex items-center gap-1 px-2 py-1 rounded-lg text-[#5A606E] hover:text-[#2D3139]';
+      if (pinkBtn) pinkBtn.className = theme === 'pink' ? on : off;
+      if (blueBtn) blueBtn.className = theme === 'blue' ? on : off;
+    }
+
+    function setTheme(theme) {
+      state.theme = theme === 'blue' ? 'blue' : 'pink';
+      saveState();
+      applyTheme();
+    }
+
     function renderAll() {
+      applyTheme();
       MOOD_LIST.forEach(m => {
         const el = document.getElementById('expr-' + m);
         if (el) el.classList.toggle('hidden', m !== state.hamsterMood);
@@ -2223,6 +2259,8 @@
           saveState();
         }
       }
+
+      applyTheme();
 
       // 弹窗里的日期默认值跟随「今天」
       const ddlDate = document.getElementById('ddl-inp-date');

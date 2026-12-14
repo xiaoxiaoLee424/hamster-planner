@@ -56,6 +56,7 @@ interface TimerItem {
 
 interface WidgetState {
   hasInitialized?: boolean;
+  theme?: "pink" | "blue";
   selectedDate?: string;
   hamsterMood?: string;
   folders: unknown[];
@@ -210,6 +211,7 @@ function render(): void {
 
   dateEl.textContent = `${now.getMonth() + 1}月${now.getDate()}日 ${WEEK[now.getDay()]}`;
   cardEl.dataset.mood = state.hamsterMood || "seed";
+  document.body.dataset.theme = state.theme === "blue" ? "blue" : "pink";
   noteEl.textContent = MOOD_NOTE[cardEl.dataset.mood] || MOOD_NOTE.seed;
 
   const activeDdls = state.ddls

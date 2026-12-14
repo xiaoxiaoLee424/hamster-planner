@@ -9,6 +9,13 @@
   </head>
 
   <body class="widget-window">
+    <script>
+      // 尽早应用主题，避免小组件先闪一下粉色
+      try {
+        const savedTheme = JSON.parse(localStorage.getItem('hamster_planner_v6_state') || '{}').theme;
+        if (savedTheme === 'blue') document.body.dataset.theme = 'blue';
+      } catch (e) {}
+    </script>
     <div class="wg-card" id="wg-card" data-mood="seed">
       <!-- 顶部：可拖拽区域（macOS 无边框窗口靠它移动） -->
       <header class="wg-head" data-tauri-drag-region>
