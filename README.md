@@ -66,7 +66,7 @@
 | :---: | :---: |
 | <img src="docs/icon-blue.png" width="132"> | <img src="docs/icon-pink.png" width="132"> |
 
-图标主体是「日历 + 今天已完成」的勾选格，小仓鼠从页面右侧探头，白色圆角底。想换配色，用另一张 PNG 重新生成即可：
+图标主体是一页月历 + 一张浮在右下角的 DDL 清单卡：日历里有一格打了勾，清单卡上勾掉两项，白色圆角底、外角透明。想换配色，用另一张 PNG 重新生成即可：
 
 ```bash
 npx tauri icon docs/icon-pink.png   # 或在 docs/icon-blue.png / docs/icon-pink.png 之间切换
