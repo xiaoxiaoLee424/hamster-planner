@@ -345,8 +345,54 @@ function render(): void {
 /* 快捷写入                                                            */
 /* ------------------------------------------------------------------ */
 
+function resolveMonthDay(month: number, day: number, year?: number): string | null {
+  if (!(month >= 1 && month <= 12) || !(day >= 1 && day <= 31)) return null;
+  const y = year ?? new Date().getFullYear();
+  let dt = new Date(y, month - 1, day);
+  if (dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+  // 没写年份且日期已经过去：顺延到明年
+  if (!year && toDateStr(dt) < todayStr()) dt = new Date(y + 1, month - 1, day);
+  return toDateStr(dt);
+}
+
+function resolveDayOnly(day: number): string | null {
+  if (!(day >= 1 && day <= 31)) return null;
+  const t = new Date();
+  let dt = new Date(t.getFullYear(), t.getMonth(), day);
+  if (dt.getMonth() !== t.getMonth() || dt.getDate() !== day) {
+    dt = new Date(t.getFullYear(), t.getMonth() + 1, day);
+  }
+  if (dt.getDate() !== day) return null;
+  if (toDateStr(dt) < todayStr()) dt = new Date(t.getFullYear(), t.getMonth() + 1, day);
+  if (dt.getDate() !== day) return null;
+  return toDateStr(dt);
+}
+
 function parseDate(text: string): string {
   const today = todayStr();
+
+  // 明确日期优先：「12月21日」「2027-01-05」「12/21」「21号」
+  let m = text.match(/(\d{4})\s*[-\/年]\s*(\d{1,2})\s*[-\/月]\s*(\d{1,2})\s*[日号]?/);
+  if (m) {
+    const d = resolveMonthDay(Number(m[2]), Number(m[3]), Number(m[1]));
+    if (d) return d;
+  }
+  m = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
+  if (m) {
+    const d = resolveMonthDay(Number(m[1]), Number(m[2]));
+    if (d) return d;
+  }
+  m = text.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})(?!\d)(?!\s*[点时:：])/);
+  if (m) {
+    const d = resolveMonthDay(Number(m[1]), Number(m[2]));
+    if (d) return d;
+  }
+  m = text.match(/(?:^|[^\d])(\d{1,2})\s*号(?![0-9])(?![楼线街院门房库馆车机桌位人])/);
+  if (m) {
+    const d = resolveDayOnly(Number(m[1]));
+    if (d) return d;
+  }
+
   if (/后天/.test(text)) return plusDays(today, 2);
   if (/明天|明日/.test(text)) return plusDays(today, 1);
   if (/今天|今日|今晚/.test(text)) return today;
@@ -357,9 +403,6 @@ function parseDate(text: string): string {
     const dow = map[week[1]];
     if (dow !== undefined) return nextWeekday(dow);
   }
-
-  const md = text.match(/(\d{1,2})月(\d{1,2})[日号]?/);
-  if (md) return `${new Date().getFullYear()}-${pad(Number(md[1]))}-${pad(Number(md[2]))}`;
 
   return today;
 }
@@ -416,11 +459,16 @@ function nextFreeSlot(state: WidgetState, date: string): { start: string; end: s
 
 function cleanTitle(text: string): string {
   return text
-    .replace(/(今天|今日|明天|明日|后天|周[一二三四五六日天]|\d{1,2}月\d{1,2}[日号]?)/g, "")
+    .replace(/(\d{4})\s*[-\/年]\s*(\d{1,2})\s*[-\/月]\s*(\d{1,2})\s*[日号]?/g, "")
+    .replace(/\d{1,2}\s*月\s*\d{1,2}\s*[日号]?/g, "")
+    .replace(/\d{1,2}\s*[\/\-]\s*\d{1,2}(?!\d)(?!\s*[点时:：])/g, "")
+    .replace(/(^|[^\d])\d{1,2}\s*号(?![0-9])(?![楼线街院门房库馆车机桌位人])/g, "$1 ")
+    .replace(/(今天|今日|明天|明日|后天|周[一二三四五六日天])/g, "")
     .replace(/(上午|下午|晚上|今晚|傍晚|中午)/g, "")
     .replace(/\d{1,2}[:：点]\d{0,2}(半)?/g, "")
     .replace(/(到|至|-|~)/g, "")
     .replace(/(截止|之前交|前交|前完成|提交|要交|ddl|DDL)/g, "")
+    .replace(/^\s*(去|在|和|跟|交|要交|提交)/, "")
     .replace(/^[\s，,、。.;；:：]+|[\s，,、。.;；:：]+$/g, "")
     .trim();
 }
@@ -431,7 +479,7 @@ function addQuick(raw: string): void {
 
   const state = currentState();
   const date = parseDate(text);
-  const isDdl = /(截止|ddl|DDL|前交|前完成|提交|要交)/.test(text);
+  const isDdl = /(截止|ddl|DDL|前交|前完成|提交|要交|交.{0,8}(作业|报告|论文|材料|实验|PPT|ppt))/.test(text);
   const title = cleanTitle(text) || text;
   let summary = "";
 

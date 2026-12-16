@@ -1027,6 +1027,46 @@
       const diff = (dow - toDate(BASE_TODAY).getDay() + 7) % 7;
       return plusDays(BASE_TODAY, diff);
     }
+
+    // 解析「12月21日」「2027-01-05」「12/21」「21号」这类明确日期
+    function resolveMonthDay(month, day, year) {
+      const m = Number(month), d = Number(day);
+      if (!(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return null;
+      let y = year ? Number(year) : toDate(BASE_TODAY).getFullYear();
+      let dt = new Date(y, m - 1, d);
+      if (dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+      // 没写年份且日期已经过去：顺延到明年
+      if (!year && toDateStr(dt) < BASE_TODAY) dt = new Date(y + 1, m - 1, d);
+      return toDateStr(dt);
+    }
+
+    function resolveDayOnly(day) {
+      const d = Number(day);
+      if (!(d >= 1 && d <= 31)) return null;
+      const t = toDate(BASE_TODAY);
+      let dt = new Date(t.getFullYear(), t.getMonth(), d);
+      if (dt.getMonth() !== t.getMonth() || dt.getDate() !== d) {
+        dt = new Date(t.getFullYear(), t.getMonth() + 1, d);
+      }
+      if (dt.getDate() !== d) return null;
+      // 这个月的这一天已经过去：顺延到下个月
+      if (toDateStr(dt) < BASE_TODAY) dt = new Date(t.getFullYear(), t.getMonth() + 1, d);
+      if (dt.getDate() !== d) return null;
+      return toDateStr(dt);
+    }
+
+    function parseChatDate(text) {
+      let m = text.match(/(\d{4})\s*[-\/年]\s*(\d{1,2})\s*[-\/月]\s*(\d{1,2})\s*[日号]?/);
+      if (m) return resolveMonthDay(m[2], m[3], m[1]);
+      m = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
+      if (m) return resolveMonthDay(m[1], m[2]);
+      m = text.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})(?!\d)(?!\s*[点时:：])/);
+      if (m) return resolveMonthDay(m[1], m[2]);
+      // 只写「21号」：排除 3号楼 / 2号线 这类
+      m = text.match(/(?:^|[^\d])(\d{1,2})\s*号(?![0-9])(?![楼线街院门房库馆车机桌位人])/);
+      if (m) return resolveDayOnly(m[1]);
+      return null;
+    }
     function strToMins(t) {
       const [h, m] = t.split(':').map(Number);
       return h * 60 + m;
@@ -1234,7 +1274,9 @@
         }
 
         let targetDate = state.selectedDate;
-        if (seg.includes('明天')) targetDate = plusDays(BASE_TODAY, 1);
+        const explicitDate = parseChatDate(seg);
+        if (explicitDate) targetDate = explicitDate;
+        else if (seg.includes('明天')) targetDate = plusDays(BASE_TODAY, 1);
         else if (seg.includes('后天')) targetDate = plusDays(BASE_TODAY, 2);
         else if (seg.includes('周五')) targetDate = nextWeekday(5);
         else if (seg.includes('周四')) targetDate = nextWeekday(4);
@@ -1242,8 +1284,18 @@
         else if (seg.includes('周二')) targetDate = nextWeekday(2);
         else if (seg.includes('周一')) targetDate = nextWeekday(1);
 
-        if (/前交|截止|ddl|DDL|之前交|前完成/.test(seg)) {
-          const title = seg.replace(/(今天|明天|后天|这周[一二三四五六日]|周[一二三四五六日])?(之前|前)?(要|需)?(交|提交)?/, '').trim() || seg;
+        const ddlLike = /前交|截止|ddl|DDL|之前交|前完成|提交|要交|交.{0,8}(作业|报告|论文|材料|实验|PPT|ppt)/.test(seg);
+        if (ddlLike) {
+          const title = seg
+            .replace(/(\d{4})\s*[-\/年]\s*(\d{1,2})\s*[-\/月]\s*(\d{1,2})\s*[日号]?/g, '')
+            .replace(/\d{1,2}\s*月\s*\d{1,2}\s*[日号]?/g, '')
+            .replace(/\d{1,2}\s*[\/\-]\s*\d{1,2}(?!\d)(?!\s*[点时:：])/g, '')
+            .replace(/(^|[^\d])\d{1,2}\s*号(?![0-9])(?![楼线街院门房库馆车机桌位人])/g, '$1 ')
+            .replace(/(今天|明天|后天|这周[一二三四五六日]|周[一二三四五六日])?(之前|前)?(要|需)?(交|提交)?/, '')
+            .replace(/^\s*(去|在|和|跟|交|提交|要交)/, '')
+            .replace(/\s+/g, ' ')
+            .replace(/[，,\s]*截止$/, '')
+            .trim() || seg;
           state.ddls.unshift({ id: 'd_' + Date.now() + Math.random(), title, dueDate: targetDate, dueTime: '21:00', course: '对话录入', done: false });
           logs.push(`• 写入 DDL 看板：<b>${title}</b>（${targetDate.slice(5)} 截止）`);
           return;
@@ -1252,9 +1304,14 @@
         const slot = extractTimeSlot(seg);
         const locMatch = seg.match(/(?:去|在)([\u4e00-\u9fa5A-Za-z0-9]{2,6}?)(?:看|写|做|改|开|拿|取|学习|自习|$)/);
         const title = seg
+          .replace(/(\d{4})\s*[-\/年]\s*(\d{1,2})\s*[-\/月]\s*(\d{1,2})\s*[日号]?/g, '')
+          .replace(/\d{1,2}\s*月\s*\d{1,2}\s*[日号]?/g, '')
+          .replace(/\d{1,2}\s*[\/\-]\s*\d{1,2}(?!\d)(?!\s*[点时:：])/g, '')
+          .replace(/(^|[^\d])\d{1,2}\s*号(?![0-9])(?![楼线街院门房库馆车机桌位人])/g, '$1 ')
           .replace(/(今天|明天|后天|周[一二三四五六日]|上午|下午|晚上|今晚)/g, '')
           .replace(/\d{1,2}[:：点]\d{0,2}(半)?\s*(?:到|至|-|~)?\s*\d{0,2}[:：点]?\d{0,2}(半)?/g, '')
-          .replace(/^(去|在|和|跟)/, '')
+          .replace(/^(去|在|和|跟|交|提交|要交)/, '')
+          .replace(/\s+/g, ' ')
           .trim() || seg;
 
         if (slot) {
